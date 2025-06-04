@@ -1,13 +1,16 @@
+from ctypes import alignment
 import tkinter as tk
 from PIL import Image, ImageTk, ImageDraw, ImageFont
 import webbrowser
+import threading
 import cache_cleaner
 import enchant_calculator
+import stronghold_calculator
 import guide
 
 # === Splash Screen ===
 class SplashScreen(tk.Toplevel):
-    def __init__(self, root, image_path, duration=3000):
+    def __init__(self, root, image_path, duration):
         super().__init__(root)
         self.duration = duration
         self.overrideredirect(True)
@@ -36,6 +39,7 @@ class MinecraftButton(tk.Label):
         self.height = 75
         self.text = text
         self.command = command
+        self._hovering = False
         self.color = int(color)
 
         self.bg_color = ["#008c45","#de0a26"]
@@ -51,11 +55,11 @@ class MinecraftButton(tk.Label):
                 self.font = ImageFont.truetype(self.font_path, 24)
             elif self.color == 1:
                 self.font = ImageFont.truetype(self.font_path, 16)
-                self.width = 60
+                self.width = 70
                 self.height = 50
             else:
                 self.font = ImageFont.truetype(self.font_path, 16)
-                self.width = 283
+                self.width = 270
                 self.height = 50
                 self.color = 0
         except:
@@ -99,10 +103,12 @@ class MinecraftButton(tk.Label):
         return img
 
     def on_enter(self, event):
+        self._hovering = True
         self.tk_image = ImageTk.PhotoImage(self.img_hover)
         self.configure(image=self.tk_image)
 
     def on_leave(self, event):
+        self._hovering = False
         self.tk_image = ImageTk.PhotoImage(self.img_normal)
         self.configure(image=self.tk_image)
 
@@ -111,7 +117,7 @@ class MinecraftButton(tk.Label):
 
     def on_release(self, event):
         self.place_configure(y=self.winfo_y() - 2)
-        if self.command:
+        if hasattr(self, '_hovering') and self._hovering and self.command:
             self.command()
 
 
@@ -126,43 +132,130 @@ class MinecraftApp(tk.Tk):
 
         # Load background image
         bg_image = Image.open("assets/background.jpg")
+        eye_bg_image = Image.open("assets/eye_bg.jpg")
         self.center_window(bg_image.width, bg_image.height)
         self.bg_photo = ImageTk.PhotoImage(bg_image)
+        self.eye_bg_photo = ImageTk.PhotoImage(eye_bg_image)
 
         self.bg_label = tk.Label(self, image=self.bg_photo)
         self.bg_label.place(relwidth=1, relheight=1)
 
-        # Minecraft-style buttons
-        self.enchant_button = MinecraftButton(self, text="ENCHANT CALCULATOR", command=self.enchant_order)
-        self.enchant_button.place(x=27, y=210)
+        self.main_buttons = []
+
+        self.calc_button = MinecraftButton(self, text="CALCULATORS", command=self.show_calc_menu)
+        self.calc_button.place(x=27, y=210)
+        self.main_buttons.append(self.calc_button)
 
         self.guide_button = MinecraftButton(self, text="IMAGE GUIDE", command=self.image_guide)
         self.guide_button.place(x=27, y=300)
+        self.main_buttons.append(self.guide_button)
 
-        self.cache_button = MinecraftButton(self, text="CACHE CLEANER", command=self.clear_cache)
+        self.cache_button = MinecraftButton(self, text="CACHE CLEANER", command=self.show_cache_menu)
         self.cache_button.place(x=27, y=390)
+        self.main_buttons.append(self.cache_button)
 
         self.soon_button = MinecraftButton(self, text="COMING SOON")
         self.soon_button.place(x=27, y=480)
+        self.main_buttons.append(self.soon_button)
 
-        self.help_button = MinecraftButton(self, text="HELP CENTER", command=self.help_center,color=2)
-        self.help_button.place(x=95, y=650)
+        self.help_button = MinecraftButton(self, text="HELP CENTER", command=self.help_center, color=2)
+        self.help_button.place(x=107, y=650)
+        self.main_buttons.append(self.help_button)
 
-        self.exit_button = MinecraftButton(self, text="EXIT", command=self.quit,color=1)
-        self.exit_button.place(x=27, y=650)
+        self.exit_button = MinecraftButton(self, text="EXIT", command=self.quit, color=1)
+        self.exit_button.place(x=28, y=650)
+        self.main_buttons.append(self.exit_button)
 
-    def clear_cache(self):
-        cache_cleaner.show_window()
+        # Submenu buttons (hidden initially)
+        self.enchant_button = MinecraftButton(self, text="ENCHANT CALCULATOR", command=self.enchant_order)
+        self.stronghold_button = MinecraftButton(self, text="STRONGHOLD FINDER", command=self.eye_calculator)
+        self.lightcache_button = MinecraftButton(self, text="LIGHT CLEANER", command=cache_cleaner.delete_no_redownload)
+        self.heavycache_button = MinecraftButton(self, text="HEAVY CLEANER", command=cache_cleaner.delete_all)
+        self.lunarcache_button = MinecraftButton(self, text="LUNAR CLEANER", command=cache_cleaner.delete_lunar)
+        self.back_button = MinecraftButton(self, text="BACK", command=self.show_main_menu, color=1)
+
+        self.calc_buttons = [self.enchant_button, self.stronghold_button, self.back_button]
+        self.cache_buttons = [self.lightcache_button, self.heavycache_button, self.lunarcache_button, self.back_button]
+            
+        self.eye_output_label = tk.Label(self,text="Use F9 First",bg="#202020",fg="#FFFFFF",font=("Arial", 17))
+        self.eye_output_label_2 = tk.Label(self,text="Use F9 First",bg="#202020",fg="#FFFFFF",font=("Arial", 17))
 
     def enchant_order(self):
         enchant_calculator.show_window()
+
+    def eye_calculator(self):
+        self.after(1, self._do_eye_calc)
+    
+    def _do_eye_calc(self):
+        self.bg_label.configure(image=self.eye_bg_photo)
+        for btn in self.calc_buttons:
+            btn.place_forget()
+
+        self.eye_output_label.place(x=195, y=480)
+        self.eye_output_label_2.place(x=195, y=530)
+        self.back_button.place(x=28, y=650)
+
+        def run_calc():
+            result = stronghold_calculator.findStronghold()
+            try:
+                result_nether = f"{int(result[0]/8)} , {int(result[1]/8)}"
+                result_over = f"{result[0]} , {result[1]}"
+            except:
+                result_over = "Failed"
+                result_nether = "Failed"
+            def update_labels():
+                self.eye_output_label.config(text=result_over)
+                self.eye_output_label_2.config(text=result_nether)
+            self.after(0,update_labels)
+
+        self.thread = threading.Thread(target=run_calc)
+        self.thread.start()
 
     def image_guide(self):
         guide.show_window()
 
     def help_center(self):
         webbrowser.open('https://windcraft.sa-sa.ir/')
-    
+
+    def show_calc_menu(self):
+        self.after(1, self._do_show_calc_menu)
+
+    def _do_show_calc_menu(self):
+        for btn in self.main_buttons:
+            btn.place_forget()
+        self.enchant_button.place(x=27, y=210)
+        self.stronghold_button.place(x=27, y=300)
+        self.back_button.place(x=28, y=650)
+
+    def show_cache_menu(self):
+        self.after(1, self._do_show_cache_menu)
+
+    def _do_show_cache_menu(self):
+        for btn in self.main_buttons:
+            btn.place_forget()
+        self.lightcache_button.place(x=27, y=210)
+        self.heavycache_button.place(x=27, y=300)
+        self.lunarcache_button.place(x=27, y=390)
+        self.back_button.place(x=28, y=650)
+
+    def show_main_menu(self):
+        self.after(1, self._do_show_main_menu)
+
+    def _do_show_main_menu(self):
+        self.bg_label.configure(image=self.bg_photo)
+        for btn in self.calc_buttons:
+            btn.place_forget()
+
+        for btn in self.cache_buttons:
+            btn.place_forget()
+
+        self.eye_output_label.config(text="Use F9 First")
+        self.eye_output_label_2.config(text="Use F9 First")
+        self.eye_output_label.place_forget()
+        self.eye_output_label_2.place_forget()
+        for btn in self.main_buttons:
+            btn.place(x=btn.winfo_x(), y=btn.winfo_y())
+
     def center_window(self, width, height):
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
@@ -173,14 +266,14 @@ class MinecraftApp(tk.Tk):
 # === Launch Sequence ===
 def show_splash_then_main():
     root = MinecraftApp()
-    splash = SplashScreen(root, "assets/splash.jpg", duration=3000)
+    splash = SplashScreen(root, "assets/splash.jpg", 500)
     root.withdraw()
 
     def start_main():
         splash.destroy()
         root.deiconify()
 
-    root.after(3000, start_main)
+    root.after(500, start_main)
     root.mainloop()
 
 # === Run Application ===

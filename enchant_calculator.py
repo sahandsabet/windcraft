@@ -92,6 +92,7 @@ def all_merge_orders(items):
                             flag = False
                     except:
                         continue
+                    
 class MinecraftButton(tk.Label):
     def __init__(self, master, text, color,command=None, **kwargs):
         self.width = 190
