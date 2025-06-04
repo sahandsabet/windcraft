@@ -170,20 +170,21 @@ class MinecraftButton(tk.Label):
         if self.command:
             self.command()
 
-def show_window(parent=None):
-    if not is_admin():
-        ctypes.windll.shell32.ShellExecuteW(
-            None, "runas", sys.executable, ' '.join([f'"{arg}"' for arg in sys.argv]), None, 1
-        )
-        sys.exit()
-    top = tk.Toplevel(master=parent) if parent else tk.Toplevel()
+def center_window(win, width, height):
+    screen_width = win.winfo_screenwidth()
+    screen_height = win.winfo_screenheight()
+    x = (screen_width - width) // 2
+    y = (screen_height - height) // 2
+    win.geometry(f"{width}x{height}+{x}+{y-40}")
+
+def show_window():
+    top = tk.Toplevel()
     top.title("Cache Cleaner")
     top.geometry("400x300")
+    center_window(top, 400, 300)
     top.iconbitmap("assets/icon.ico")
     top.resizable(False, False)
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    image_path = os.path.join(script_dir, "assets/cache_cleaner.jpg")
-    bg_image = Image.open(image_path)
+    bg_image = Image.open("assets/cache_cleaner.jpg")
     top.bg_photo = ImageTk.PhotoImage(bg_image, master=top)
     bg_label = tk.Label(top, image=top.bg_photo)
     bg_label.place(relwidth=1, relheight=1)

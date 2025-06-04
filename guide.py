@@ -71,7 +71,7 @@ def center_window(win, width, height):
     win.geometry(f"{width}x{height}+{x}+{y-40}")
 
 def show_window():
-    root = tk.Tk()
+    root = tk.Toplevel()
     root.title("Image Guide")
     root.iconbitmap("assets/icon.ico")
     center_window(root, 970, 720)
@@ -123,7 +123,7 @@ def show_window():
     for label, img_file in images.items():
         MinecraftButton(button_frame, text=label, command=lambda f=img_file: show_image(f)).place(x=25, y=y_pos)
         y_pos += 70
-
+    
     root.grab_set()
     root.focus_force()
     root.lift()

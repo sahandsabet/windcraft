@@ -1,7 +1,5 @@
 import tkinter as tk
-from tkinter import font as tkfont
 from PIL import Image, ImageTk, ImageDraw, ImageFont
-import io
 import webbrowser
 import cache_cleaner
 import enchant_calculator
@@ -154,7 +152,7 @@ class MinecraftApp(tk.Tk):
         self.exit_button.place(x=27, y=650)
 
     def clear_cache(self):
-        cache_cleaner.show_window(self)
+        cache_cleaner.show_window()
 
     def enchant_order(self):
         enchant_calculator.show_window()
@@ -164,6 +162,7 @@ class MinecraftApp(tk.Tk):
 
     def help_center(self):
         webbrowser.open('https://windcraft.sa-sa.ir/')
+    
     def center_window(self, width, height):
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
@@ -174,14 +173,14 @@ class MinecraftApp(tk.Tk):
 # === Launch Sequence ===
 def show_splash_then_main():
     root = MinecraftApp()
-    splash = SplashScreen(root, "assets/splash.jpg", duration=500)
+    splash = SplashScreen(root, "assets/splash.jpg", duration=3000)
     root.withdraw()
 
     def start_main():
         splash.destroy()
         root.deiconify()
 
-    root.after(500, start_main)
+    root.after(3000, start_main)
     root.mainloop()
 
 # === Run Application ===
