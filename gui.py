@@ -136,6 +136,7 @@ class MinecraftApp(tk.Tk):
         self.center_window(bg_image.width, bg_image.height)
         self.bg_photo = ImageTk.PhotoImage(bg_image)
         self.eye_bg_photo = ImageTk.PhotoImage(eye_bg_image)
+        self.thread_stop_event = threading.Event()
 
         self.bg_label = tk.Label(self, image=self.bg_photo)
         self.bg_label.place(relwidth=1, relheight=1)
@@ -184,6 +185,9 @@ class MinecraftApp(tk.Tk):
         enchant_calculator.show_window()
 
     def eye_calculator(self):
+        self.eye_output_label.config(text="Use F9 First")
+        self.eye_output_label_2.config(text="Use F9 First")
+        self.thread_stop_event.clear()
         self.after(1, self._do_eye_calc)
     
     def _do_eye_calc(self):
@@ -195,8 +199,8 @@ class MinecraftApp(tk.Tk):
         self.eye_output_label_2.place(x=195, y=530)
         self.back_button.place(x=28, y=650)
 
-        def run_calc():
-            result = stronghold_calculator.findStronghold()
+        def run_eye_calc():
+            result = stronghold_calculator.findStronghold(self.thread_stop_event)
             try:
                 result_nether = f"{int(result[0]/8)} , {int(result[1]/8)}"
                 result_over = f"{result[0]} , {result[1]}"
@@ -208,7 +212,7 @@ class MinecraftApp(tk.Tk):
                 self.eye_output_label_2.config(text=result_nether)
             self.after(0,update_labels)
 
-        self.thread = threading.Thread(target=run_calc)
+        self.thread = threading.Thread(target=run_eye_calc)
         self.thread.start()
 
     def image_guide(self):
@@ -249,8 +253,10 @@ class MinecraftApp(tk.Tk):
         for btn in self.cache_buttons:
             btn.place_forget()
 
-        self.eye_output_label.config(text="Use F9 First")
-        self.eye_output_label_2.config(text="Use F9 First")
+        if self.thread and self.thread.is_alive():
+            self.thread_stop_event.set()
+            self.thread.join(timeout=0.1)
+
         self.eye_output_label.place_forget()
         self.eye_output_label_2.place_forget()
         for btn in self.main_buttons:
