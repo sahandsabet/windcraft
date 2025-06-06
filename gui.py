@@ -136,6 +136,7 @@ class MinecraftApp(tk.Tk):
         self.center_window(bg_image.width, bg_image.height)
         self.bg_photo = ImageTk.PhotoImage(bg_image)
         self.eye_bg_photo = ImageTk.PhotoImage(eye_bg_image)
+        self.thread = threading.Thread()
         self.thread_stop_event = threading.Event()
 
         self.bg_label = tk.Label(self, image=self.bg_photo)
@@ -272,14 +273,14 @@ class MinecraftApp(tk.Tk):
 # === Launch Sequence ===
 def show_splash_then_main():
     root = MinecraftApp()
-    splash = SplashScreen(root, "assets/splash.jpg", 500)
+    splash = SplashScreen(root, "assets/splash.jpg", 3000)
     root.withdraw()
 
     def start_main():
         splash.destroy()
         root.deiconify()
 
-    root.after(500, start_main)
+    root.after(3000, start_main)
     root.mainloop()
 
 # === Run Application ===
