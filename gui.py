@@ -1,8 +1,8 @@
-from ctypes import alignment
 import tkinter as tk
 from PIL import Image, ImageTk, ImageDraw, ImageFont
 import webbrowser
 import threading
+import os
 import cache_cleaner
 import enchant_calculator
 import stronghold_calculator
@@ -34,19 +34,20 @@ class SplashScreen(tk.Toplevel):
 
 # === Minecraft-Style Button ===
 class MinecraftButton(tk.Label):
-    def __init__(self, master, text, command=None, color=0, **kwargs):
+    def __init__(self, master, text, command=None, color=0, animation=True, **kwargs):
         self.width = 350
         self.height = 75
         self.text = text
         self.command = command
         self._hovering = False
+        self.animation = animation
         self.color = int(color)
 
-        self.bg_color = ["#008c45","#de0a26"]
+        self.bg_color = ["#008c45","#de0a26","#202020"]
         self.bg_hover = ["#0f7340","#b80b22"]
         self.text_color = "#FFFFFF"
-        self.edge_light = ["#0dba62","#ff1f3c"]
-        self.edge_dark = ["#013d01","#4f0711"]
+        self.edge_light = ["#0dba62","#ff1f3c","#7a7a7a"]
+        self.edge_dark = ["#013d01","#4f0711","#595959"]
         self.border_color = "#000000"
 
         self.font_path = "assets/mctitle.ttf"
@@ -57,6 +58,8 @@ class MinecraftButton(tk.Label):
                 self.font = ImageFont.truetype(self.font_path, 16)
                 self.width = 70
                 self.height = 50
+            elif self.color == 2:
+                self.font = ImageFont.truetype(self.font_path, 28)
             else:
                 self.font = ImageFont.truetype(self.font_path, 16)
                 self.width = 270
@@ -66,22 +69,24 @@ class MinecraftButton(tk.Label):
             self.font = ImageFont.load_default()
 
         self.img_normal = self.render_button(self.bg_color[self.color])
-        self.img_hover = self.render_button(self.bg_hover[self.color])
 
         self.tk_image = ImageTk.PhotoImage(self.img_normal)
         super().__init__(master, image=self.tk_image, bd=0, **kwargs)
-
-        self.bind("<Enter>", self.on_enter)
-        self.bind("<Leave>", self.on_leave)
-        self.bind("<ButtonPress-1>", self.on_press)
-        self.bind("<ButtonRelease-1>", self.on_release)
+        
+        if self.color != 2:
+            self.img_hover = self.render_button(self.bg_hover[self.color])
+            self.bind("<Enter>", self.on_enter)
+            self.bind("<Leave>", self.on_leave)
+            self.bind("<ButtonPress-1>", self.on_press)
+            self.bind("<ButtonRelease-1>", self.on_release)
 
     def render_button(self, bg_color):
         img = Image.new("RGB", (self.width, self.height), bg_color)
         draw = ImageDraw.Draw(img)
 
-        # Outer border
-        draw.rectangle([0, 0, self.width - 1, self.height - 1], fill=bg_color, outline=self.border_color, width=2)
+        if self.color !=2:
+            # Outer border
+            draw.rectangle([0, 0, self.width - 1, self.height - 1], fill=bg_color, outline=self.border_color, width=2)
 
         # Simulated 3D bevel:
         # Top and Left highlight
@@ -113,13 +118,30 @@ class MinecraftButton(tk.Label):
         self.configure(image=self.tk_image)
 
     def on_press(self, event):
-        self.place_configure(y=self.winfo_y() + 2)
+        if self.animation:
+            self.place_configure(y=self.winfo_y() + 2)
 
     def on_release(self, event):
-        self.place_configure(y=self.winfo_y() - 2)
+        if self.animation:
+            self.place_configure(y=self.winfo_y() - 2)
         if hasattr(self, '_hovering') and self._hovering and self.command:
             self.command()
 
+# === Maps And Packs Cards ===
+class PacksCard(tk.Frame):
+    def __init__(self, parent, image_path, button_url, **kwargs):
+        super().__init__(parent, **kwargs)
+        self.configure(bg="#202020")
+        # Load and display image
+        img = Image.open(image_path).resize((343, 150))
+        self.photo = ImageTk.PhotoImage(img)
+        self.img_label = tk.Label(self, image=self.photo)
+        self.img_label.image = self.photo  # Keep reference
+        self.img_label.pack(pady=(10, 0), padx=(20, 0))
+        
+        # Create button with lambda to prevent immediate execution
+        self.btn = MinecraftButton(self, text="DOWNLOAD NOW", command=lambda: webbrowser.open(button_url), animation=False)
+        self.btn.pack(pady=(0, 20), padx=(18, 0))
 
 # === Main Application ===
 class MinecraftApp(tk.Tk):
@@ -156,11 +178,11 @@ class MinecraftApp(tk.Tk):
         self.cache_button.place(x=27, y=390)
         self.main_buttons.append(self.cache_button)
 
-        self.soon_button = MinecraftButton(self, text="COMING SOON")
-        self.soon_button.place(x=27, y=480)
-        self.main_buttons.append(self.soon_button)
+        self.packs_button = MinecraftButton(self, text="MAPS AND PACKS", command=self.show_packs_menu)
+        self.packs_button.place(x=27, y=480)
+        self.main_buttons.append(self.packs_button)
 
-        self.help_button = MinecraftButton(self, text="HELP CENTER", command=self.help_center, color=2)
+        self.help_button = MinecraftButton(self, text="HELP CENTER", command=self.help_center, color=3)
         self.help_button.place(x=107, y=650)
         self.main_buttons.append(self.help_button)
 
@@ -219,8 +241,36 @@ class MinecraftApp(tk.Tk):
     def image_guide(self):
         guide.show_window()
 
+    def show_packs_menu(self):
+        for btn in self.main_buttons:
+            btn.place_forget()
+        self.bg_label.configure(image='', bg="#202020")
+        self.scroll_canvas = tk.Canvas(self, width=405, height=640, bg="#202020", highlightthickness=0)
+        self.scroll_frame = tk.Frame(self.scroll_canvas, bg="#202020")
+        self.scrollbar = tk.Scrollbar(self, orient="vertical", command=self.scroll_canvas.yview)
+        self.scroll_canvas.configure(yscrollcommand=self.scrollbar.set)
+
+        self.scroll_canvas.create_window((0, 0), window=self.scroll_frame, anchor="nw")
+        self.scroll_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+
+        self.scroll_canvas.place(x=0, y=0)
+        self.scrollbar.place(x=385, y=0, relheight=1)
+
+        self.scroll_frame.bind("<Configure>", lambda e: self.scroll_canvas.configure(scrollregion=self.scroll_canvas.bbox("all")))
+
+        self.packs_lable = MinecraftButton(self.scroll_frame,text="MAPS AND PACKS",color=2)
+        self.packs_lable.pack(pady=20,padx=(18,0))
+
+        self.packs_cards = []
+        for card_path in os.listdir('assets/packs'):
+            pack_card = PacksCard(self.scroll_frame,image_path=f"assets/packs/{card_path}",button_url=f"https://windcraft.sa-sa.ir/packs/{card_path[:-4]}")
+            self.packs_cards.append(pack_card)
+            pack_card.pack()
+
+        self.back_button.place(x=28, y=650)
+
     def help_center(self):
-        webbrowser.open('https://windcraft.sa-sa.ir/')
+        webbrowser.open('https://windcraft.sa-sa.ir/docs')
 
     def show_calc_menu(self):
         self.after(1, self._do_show_calc_menu)
@@ -260,8 +310,18 @@ class MinecraftApp(tk.Tk):
 
         self.eye_output_label.place_forget()
         self.eye_output_label_2.place_forget()
+
+        if hasattr(self, 'scroll_canvas'):
+            self.scroll_canvas.destroy()
+            self.scrollbar.destroy()
+            self.scroll_frame.destroy()
+            self.back_button.place_forget()
+
         for btn in self.main_buttons:
             btn.place(x=btn.winfo_x(), y=btn.winfo_y())
+
+    def _on_mousewheel(self, event):
+        self.scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
 
     def center_window(self, width, height):
         screen_width = self.winfo_screenwidth()
@@ -273,14 +333,14 @@ class MinecraftApp(tk.Tk):
 # === Launch Sequence ===
 def show_splash_then_main():
     root = MinecraftApp()
-    splash = SplashScreen(root, "assets/splash.jpg", 3000)
+    splash = SplashScreen(root, "assets/splash.jpg", 1000)
     root.withdraw()
 
     def start_main():
         splash.destroy()
         root.deiconify()
 
-    root.after(3000, start_main)
+    root.after(1000, start_main)
     root.mainloop()
 
 # === Run Application ===
