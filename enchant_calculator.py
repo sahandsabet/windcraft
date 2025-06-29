@@ -4,8 +4,9 @@ from tkinter import messagebox
 from PIL import Image, ImageTk, ImageDraw, ImageFont
 from itertools import combinations
 import data
-from tkinter import font as tkfont
 from tkinter import ttk
+import os
+import sys
 
 MAXIMUM_MERGE_LEVELS = 39
 
@@ -111,7 +112,7 @@ class MinecraftButton(tk.Label):
         self.disabled_color = ["#636363","#828282","#4a4a4a"]
         self.border_color = "#000000"
 
-        self.font_path = "assets/mctitle.ttf"
+        self.font_path = resource_path("assets/mctitle.ttf")
         try:
             self.font = ImageFont.truetype(self.font_path, 20)
         except:
@@ -204,12 +205,12 @@ class EnchantmentCalculator:
     def __init__(self, root):
         self.root = root
         self.root.title("Enchant Calculator")
-        self.root.iconbitmap("assets/icon.ico")
+        self.root.iconbitmap(resource_path("assets/icon.ico"))
         self.root.geometry("1200x700")
         self.center_window(1200,700)
         self.root.resizable(False, False)
 
-        bg_image = Image.open("assets/enchant_order.jpg")
+        bg_image = Image.open(resource_path("assets/enchant_order.jpg"))
         self.bg_photo = ImageTk.PhotoImage(bg_image)
         self.bg_label = tk.Label(self.root, image=self.bg_photo)
         self.bg_label.place(x=0, y=0, relwidth=1, relheight=1)
@@ -230,18 +231,19 @@ class EnchantmentCalculator:
         # Set up item selector
         self.selected_item.set(formatted_items[0])
         self.item_menu = tk.OptionMenu(self.root, self.selected_item, *formatted_items[1:], command=self.on_item_select)
-        self.item_menu.place(x=30, y=20)
+        self.item_menu.place(x=43, y=25)
 
         # Style the dropdown
         self.item_menu.config(
-            bg="#1e1e1e",
-            fg="white",
-            font=("Segoe UI", 15, "bold"),
+            bg="#dbdbdb",
+            fg="black",
+            font=("Segoe UI", 14, "bold"),
             highlightthickness=0,
-            bd=1,
+            bd=0,
+            relief="flat",
             indicatoron=False,
-            activebackground="#363636",
-            activeforeground="white"
+            activebackground="#adadad",
+            activeforeground="black"
         )
         self.item_menu["menu"].config(
             bg="#1e1e1e",
@@ -257,7 +259,7 @@ class EnchantmentCalculator:
                        activeforeground="white", fg="white", bg="#1e1e1e", font=("Segoe UI", 11, "bold"), selectcolor="#363636").place(x=204, y=80)
 
         self.enchant_frame = tk.Frame(self.root, bg="#1e1e1e")
-        self.enchant_frame.place(x=30, y=140, width=390, height=460)
+        self.enchant_frame.place(x=30, y=140, width=390, height=450)
 
         self.enchant_canvas = tk.Canvas(self.enchant_frame, bg="#1e1e1e", highlightthickness=0)
         self.scrollbar = tk.Scrollbar(self.enchant_frame, orient="vertical", command=self.enchant_canvas.yview)
@@ -271,7 +273,7 @@ class EnchantmentCalculator:
 
         self.enchant_canvas.bind_all("<MouseWheel>", self.on_mousewheel)
 
-        self.results = tk.Text(self.root, width=85, height=29, bg="#1e1e1e", fg="white", font=("Consolas", 11))
+        self.results = tk.Text(self.root, width=85, height=29, bg="#1e1e1e", fg="white", font=("Consolas", 11), bd=0)
         self.results.place(x=460, y=140)
         self.results.config(state=tk.DISABLED)
 
@@ -317,7 +319,7 @@ class EnchantmentCalculator:
         row = 0
         for eid, details in self.data["enchants"].items():
             if item in details["items"] or item == "book":
-                label = tk.Label(self.inner_frame, text=eid.replace("_", " ").title() + ":", fg="white", bg="#111111", font=("Segoe UI", 11, "bold"))
+                label = tk.Label(self.inner_frame, text=eid.replace("_", " ").title() + ":", fg="white", bg="#1e1e1e", font=("Segoe UI", 11, "bold"))
                 label.grid(row=row, column=0, sticky="w", pady=1)
                 for lvl in range(1, details["levelMax"] + 1):
                     b = tk.Label(self.inner_frame, text=str(lvl), width=3, relief="ridge", bd=2, bg="#444", fg="white", font=("Segoe UI", 11, "bold"))
@@ -460,7 +462,7 @@ class EnchantmentCalculator:
             filename = tool_name.lower().replace(" ", "_") + ".gif"
             filename = filename.replace('(','')
             filename = filename.replace(')','')
-            img = Image.open(f"assets/enchant/{filename}")
+            img = Image.open(resource_path(f"assets/enchant/{filename}"))
             img = img.resize(size, Image.Resampling.LANCZOS)
             return ImageTk.PhotoImage(img)
         except:
@@ -518,6 +520,14 @@ def show_window():
     top.lift()
     top.attributes("-topmost", True)
     top.after_idle(top.attributes, '-topmost', False)
+
+def resource_path(relative_path):
+        try:
+            base_path = sys._MEIPASS
+        except Exception:
+            base_path = os.path.abspath(".")
+
+        return os.path.join(base_path, relative_path)
 
 if __name__ == "__main__":
     show_window()

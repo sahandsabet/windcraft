@@ -1,8 +1,13 @@
 import tkinter as tk
+from tkinter import messagebox
 from PIL import Image, ImageTk, ImageDraw, ImageFont
 import webbrowser
+import requests
 import threading
+import sys
 import os
+
+from requests.exceptions import RequestException
 import cache_cleaner
 import enchant_calculator
 import stronghold_calculator
@@ -10,20 +15,48 @@ import guide
 
 # === Splash Screen ===
 class SplashScreen(tk.Toplevel):
-    def __init__(self, root, image_path, duration):
+    def __init__(self, root, image_path, duration=3000):
         super().__init__(root)
         self.duration = duration
         self.overrideredirect(True)
         self.configure(bg='black')
 
+        # Load and display splash image
         image = Image.open(image_path)
         self.photo = ImageTk.PhotoImage(image)
+        self.image_width, self.image_height = image.size
 
         label = tk.Label(self, image=self.photo, bg='black')
         label.pack()
 
-        self.center_window(image.width, image.height)
+        # Add progress bar container
+        self.progress_container = tk.Frame(self, bg='black', height=7)
+        self.progress_container.pack(fill="x", pady=(0, 0))
+
+        # Add animated cyan progress bar
+        self.progress = tk.Frame(self.progress_container, bg="#00FFFF", height=7, width=0)
+        self.progress.place(x=0, y=0)
+
+        # Delay centering until size is known
+        self.after(10, self.setup)
+
+    def setup(self):
+        self.center_window(self.image_width, self.image_height + 7)
+        self.animate_progress_bar()
         self.after(self.duration, self.destroy)
+
+    def animate_progress_bar(self):
+        total_steps = 100
+        step_duration = self.duration // total_steps
+        bar_max_width = self.image_width
+
+        def grow(step=0):
+            if step <= total_steps:
+                new_width = int((bar_max_width * step) / total_steps)
+                self.progress.config(width=new_width)
+                self.after(step_duration, lambda: grow(step + 1))
+
+        grow()
 
     def center_window(self, width, height):
         screen_width = self.winfo_screenwidth()
@@ -50,7 +83,7 @@ class MinecraftButton(tk.Label):
         self.edge_dark = ["#013d01","#4f0711","#595959"]
         self.border_color = "#000000"
 
-        self.font_path = "assets/mctitle.ttf"
+        self.font_path = resource_path("assets/mctitle.ttf")
         try:
             if self.color == 0:
                 self.font = ImageFont.truetype(self.font_path, 24)
@@ -131,30 +164,37 @@ class MinecraftButton(tk.Label):
 class PacksCard(tk.Frame):
     def __init__(self, parent, image_path, button_url, **kwargs):
         super().__init__(parent, **kwargs)
-        self.configure(bg="#202020")
+
+        # Outer frame (white border)
+        self.border = tk.Frame(self, bg="white", padx=2, pady=2)
+        self.border.pack()  # External spacing if needed
+
+        # Inner content frame (actual card)
+        self.card = tk.Frame(self.border, bg="#202020")
+        self.card.pack(fill="both", expand=True)
+
         # Load and display image
-        img = Image.open(image_path).resize((343, 150))
+        img = Image.open(image_path).resize((350, 150))
         self.photo = ImageTk.PhotoImage(img)
-        self.img_label = tk.Label(self, image=self.photo)
-        self.img_label.image = self.photo  # Keep reference
-        self.img_label.pack(pady=(10, 0), padx=(20, 0))
-        
-        # Create button with lambda to prevent immediate execution
-        self.btn = MinecraftButton(self, text="DOWNLOAD NOW", command=lambda: webbrowser.open(button_url), animation=False)
-        self.btn.pack(pady=(0, 20), padx=(18, 0))
+        self.img_label = tk.Label(self.card, image=self.photo, bg="#202020", borderwidth=0, highlightthickness=0)
+        self.img_label.pack()
+
+        # Create button
+        self.btn = MinecraftButton(self.card, text="DOWNLOAD NOW", command=lambda: webbrowser.open(button_url), animation=False)
+        self.btn.pack()
 
 # === Main Application ===
 class MinecraftApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("WindCraft")
-        self.iconbitmap("assets/icon.ico")
+        self.iconbitmap(resource_path("assets/icon.ico"))
         self.geometry("405x720")
         self.resizable(False, False)
 
         # Load background image
-        bg_image = Image.open("assets/background.jpg")
-        eye_bg_image = Image.open("assets/eye_bg.jpg")
+        bg_image = Image.open(resource_path("assets/background.jpg"))
+        eye_bg_image = Image.open(resource_path("assets/eye_bg.jpg"))
         self.center_window(bg_image.width, bg_image.height)
         self.bg_photo = ImageTk.PhotoImage(bg_image)
         self.eye_bg_photo = ImageTk.PhotoImage(eye_bg_image)
@@ -218,8 +258,8 @@ class MinecraftApp(tk.Tk):
         for btn in self.calc_buttons:
             btn.place_forget()
 
-        self.eye_output_label.place(x=195, y=480)
-        self.eye_output_label_2.place(x=195, y=530)
+        self.eye_output_label.place(x=195, y=497)
+        self.eye_output_label_2.place(x=195, y=547)
         self.back_button.place(x=28, y=650)
 
         def run_eye_calc():
@@ -246,7 +286,7 @@ class MinecraftApp(tk.Tk):
             btn.place_forget()
         self.bg_label.configure(image='', bg="#202020")
         self.scroll_canvas = tk.Canvas(self, width=405, height=640, bg="#202020", highlightthickness=0)
-        self.scroll_frame = tk.Frame(self.scroll_canvas, bg="#202020")
+        self.scroll_frame = tk.Frame(self.scroll_canvas, bg="#202020", padx=16)
         self.scrollbar = tk.Scrollbar(self, orient="vertical", command=self.scroll_canvas.yview)
         self.scroll_canvas.configure(yscrollcommand=self.scrollbar.set)
 
@@ -259,13 +299,11 @@ class MinecraftApp(tk.Tk):
         self.scroll_frame.bind("<Configure>", lambda e: self.scroll_canvas.configure(scrollregion=self.scroll_canvas.bbox("all")))
 
         self.packs_lable = MinecraftButton(self.scroll_frame,text="MAPS AND PACKS",color=2)
-        self.packs_lable.pack(pady=20,padx=(18,0))
+        self.packs_lable.pack(pady=20,padx=(2,0))
 
-        self.packs_cards = []
-        for card_path in os.listdir('assets/packs'):
-            pack_card = PacksCard(self.scroll_frame,image_path=f"assets/packs/{card_path}",button_url=f"https://windcraft.sa-sa.ir/packs/{card_path[:-4]}")
-            self.packs_cards.append(pack_card)
-            pack_card.pack()
+        for _ in range(3):
+            pack_card = PacksCard(self.scroll_frame,image_path=resource_path("assets/packs/card1.jpg"),button_url=f"https://windcraft.sa-sa.ir")
+            pack_card.pack(pady=(20,5))
 
         self.back_button.place(x=28, y=650)
 
@@ -312,6 +350,7 @@ class MinecraftApp(tk.Tk):
         self.eye_output_label_2.place_forget()
 
         if hasattr(self, 'scroll_canvas'):
+            self.scroll_canvas.unbind_all("<MouseWheel>")
             self.scroll_canvas.destroy()
             self.scrollbar.destroy()
             self.scroll_frame.destroy()
@@ -333,15 +372,35 @@ class MinecraftApp(tk.Tk):
 # === Launch Sequence ===
 def show_splash_then_main():
     root = MinecraftApp()
-    splash = SplashScreen(root, "assets/splash.jpg", 1000)
+    splash_duration = 3000
+    splash = SplashScreen(root, resource_path("assets/splash.jpg"), splash_duration)
     root.withdraw()
 
     def start_main():
         splash.destroy()
+        check_for_update()
         root.deiconify()
 
-    root.after(1000, start_main)
+    root.after(splash_duration, start_main)
     root.mainloop()
+
+def check_for_update():
+    try:
+        response = requests.get("https://windcraft.sa-sa.ir/version.php", headers={"Request_Secret": "GCCk=91'G6q%(Fu1Acki"}, timeout=5)
+        response.raise_for_status()
+        remote_version = response.text.strip()
+        if remote_version != "1.0.0":
+            messagebox.showinfo("Update Available", f"A new version ({remote_version}) is available!\nPlease update from the website.")
+    except:
+        pass
+
+def resource_path(relative_path):
+        try:
+            base_path = sys._MEIPASS
+        except Exception:
+            base_path = os.path.abspath(".")
+
+        return os.path.join(base_path, relative_path)
 
 # === Run Application ===
 if __name__ == "__main__":

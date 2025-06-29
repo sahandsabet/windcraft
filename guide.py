@@ -1,6 +1,7 @@
 import tkinter as tk
 from PIL import Image, ImageTk, ImageFont, ImageDraw
 import os
+import sys
 
 class MinecraftButton(tk.Label):
     def __init__(self, master, text, command=None, **kwargs):
@@ -15,7 +16,7 @@ class MinecraftButton(tk.Label):
         self.edge_light = "#0dba62"
         self.edge_dark = "#013d01"
         self.border_color = "#000000"
-        self.font_path = "assets/mctitle.ttf"
+        self.font_path = resource_path("assets/mctitle.ttf")
         try:
             self.font = ImageFont.truetype(self.font_path, 22)
         except:
@@ -70,16 +71,24 @@ def center_window(win, width, height):
     y = (screen_height - height) // 2
     win.geometry(f"{width}x{height}+{x}+{y-40}")
 
+def resource_path(relative_path):
+        try:
+            base_path = sys._MEIPASS
+        except Exception:
+            base_path = os.path.abspath(".")
+
+        return os.path.join(base_path, relative_path)
+
 def show_window():
     root = tk.Toplevel()
     root.title("Image Guide")
-    root.iconbitmap("assets/icon.ico")
+    root.iconbitmap(resource_path("assets/icon.ico"))
     center_window(root, 970, 720)
     root.resizable(False, False)
 
     # Background images
-    btn_bg = ImageTk.PhotoImage(Image.open("assets/guide_buttons.jpg"), master=root)
-    img_bg = ImageTk.PhotoImage(Image.open("assets/guide_frame.jpg"), master=root)
+    btn_bg = ImageTk.PhotoImage(Image.open(resource_path("assets/guide_buttons.jpg")), master=root)
+    img_bg = ImageTk.PhotoImage(Image.open(resource_path("assets/guide_frame.jpg")), master=root)
 
     # Left frame with background
     button_frame = tk.Frame(root, width=250, height=720)
@@ -114,9 +123,9 @@ def show_window():
 
     # Buttons
     images = {
-        "Potions": "assets/guide/potions.jpg",
-        "Trades": "assets/guide/trades.jpg",
-        "Speedrun": "assets/guide/speedrun.jpg"
+        "Potions": resource_path("assets/guide/potions.jpg"),
+        "Trades": resource_path("assets/guide/trades.jpg"),
+        "Speedrun": resource_path("assets/guide/speedrun.jpg")
     }
 
     y_pos = 150
