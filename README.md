@@ -9,7 +9,8 @@
 - 🧮 **Enchantment Order Calculator** – Optimize your XP and gear upgrades.
 - 🧭 **Stronghold Finder** – Quickly triangulate stronghold locations for faster runs.
 - 🧹 **Minecraft Cache Cleaner** – Clear unnecessary files to reduce lag and improve load times.
-- 🖼️ **Image Guide Viewer** – Load and pin useful reference images while playing.
+- 🖼️ **Image Guide Viewer** – Load useful reference images while playing.
+- 🖼️ **Mods and Packs** - Download high-quality **speedrun maps**, **resource packs**, **datapacks**, **mods**, and **plugins** through a visual **card-based interface**. 
 - ✨ **More features coming soon...**
 
 ---
