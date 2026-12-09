@@ -1,407 +1,384 @@
-import tkinter as tk
-from tkinter import messagebox
-from PIL import Image, ImageTk, ImageDraw, ImageFont
-import webbrowser
-import requests
-import threading
-import sys
 import os
+import sys
+import threading
+import webbrowser
+import ctypes
 
-from requests.exceptions import RequestException
+import requests
+import customtkinter as ctk
+from tkinter import messagebox
+from PIL import Image
+
 import cache_cleaner
 import enchant_calculator
-import stronghold_calculator
 import guide
+import stronghold_calculator
 
-# === Splash Screen ===
-class SplashScreen(tk.Toplevel):
-    def __init__(self, root, image_path, duration=3000):
-        super().__init__(root)
-        self.duration = duration
-        self.overrideredirect(True)
-        self.configure(bg='black')
 
-        # Load and display splash image
-        image = Image.open(image_path)
-        self.photo = ImageTk.PhotoImage(image)
-        self.image_width, self.image_height = image.size
+def resource_path(path):
+    base = getattr(sys, "_MEIPASS", os.path.abspath("."))
+    return os.path.join(base, path)
 
-        label = tk.Label(self, image=self.photo, bg='black')
-        label.pack()
 
-        # Add progress bar container
-        self.progress_container = tk.Frame(self, bg='black', height=7)
-        self.progress_container.pack(fill="x", pady=(0, 0))
+BG = "#101820"
+PANEL = "#192630"
+PANEL2 = "#223440"
+GREEN = "#39B86B"
+TEXT = "#F2F6F3"
+MUTED = "#9DB0B8"
 
-        # Add animated cyan progress bar
-        self.progress = tk.Frame(self.progress_container, bg="#00FFFF", height=7, width=0)
-        self.progress.place(x=0, y=0)
 
-        # Delay centering until size is known
-        self.after(10, self.setup)
+def register_minecraft_fonts():
+    """Register the supplied Minecraft fonts with Windows so Tk can use them."""
+    registered = {}
+    for key, rel_path, fallback in (
+        ("title", "assets/mctitle.ttf", "Segoe UI"),
+        ("text", "assets/mctext.ttf", "Segoe UI"),
+    ):
+        path = resource_path(rel_path)
+        family = fallback
+        if os.path.isfile(path):
+            try:
+                from PIL import ImageFont
+                family = ImageFont.truetype(path, 16).getname()[0]
+                if sys.platform == "win32":
+                    gdi32 = ctypes.windll.gdi32
+                    gdi32.AddFontResourceW(str(path))
+                    ctypes.windll.user32.SendMessageW(0xFFFF, 0x001D, 0, 0)
+            except Exception:
+                pass
+        registered[key] = family
+    return registered
 
-    def setup(self):
-        self.center_window(self.image_width, self.image_height + 7)
-        self.animate_progress_bar()
-        self.after(self.duration, self.destroy)
 
-    def animate_progress_bar(self):
-        total_steps = 100
-        step_duration = self.duration // total_steps
-        bar_max_width = self.image_width
-
-        def grow(step=0):
-            if step <= total_steps:
-                new_width = int((bar_max_width * step) / total_steps)
-                self.progress.config(width=new_width)
-                self.after(step_duration, lambda: grow(step + 1))
-
-        grow()
-
-    def center_window(self, width, height):
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width - width) // 2
-        y = (screen_height - height) // 2
-        self.geometry(f"{width}x{height}+{x}+{y}")
-
-# === Minecraft-Style Button ===
-class MinecraftButton(tk.Label):
-    def __init__(self, master, text, command=None, color=0, animation=True, **kwargs):
-        self.width = 350
-        self.height = 75
-        self.text = text
-        self.command = command
-        self._hovering = False
-        self.animation = animation
-        self.color = int(color)
-
-        self.bg_color = ["#008c45","#de0a26","#202020"]
-        self.bg_hover = ["#0f7340","#b80b22"]
-        self.text_color = "#FFFFFF"
-        self.edge_light = ["#0dba62","#ff1f3c","#7a7a7a"]
-        self.edge_dark = ["#013d01","#4f0711","#595959"]
-        self.border_color = "#000000"
-
-        self.font_path = resource_path("assets/mctitle.ttf")
-        try:
-            if self.color == 0:
-                self.font = ImageFont.truetype(self.font_path, 24)
-            elif self.color == 1:
-                self.font = ImageFont.truetype(self.font_path, 16)
-                self.width = 70
-                self.height = 50
-            elif self.color == 2:
-                self.font = ImageFont.truetype(self.font_path, 28)
-            else:
-                self.font = ImageFont.truetype(self.font_path, 16)
-                self.width = 270
-                self.height = 50
-                self.color = 0
-        except:
-            self.font = ImageFont.load_default()
-
-        self.img_normal = self.render_button(self.bg_color[self.color])
-
-        self.tk_image = ImageTk.PhotoImage(self.img_normal)
-        super().__init__(master, image=self.tk_image, bd=0, **kwargs)
-        
-        if self.color != 2:
-            self.img_hover = self.render_button(self.bg_hover[self.color])
-            self.bind("<Enter>", self.on_enter)
-            self.bind("<Leave>", self.on_leave)
-            self.bind("<ButtonPress-1>", self.on_press)
-            self.bind("<ButtonRelease-1>", self.on_release)
-
-    def render_button(self, bg_color):
-        img = Image.new("RGB", (self.width, self.height), bg_color)
-        draw = ImageDraw.Draw(img)
-
-        if self.color !=2:
-            # Outer border
-            draw.rectangle([0, 0, self.width - 1, self.height - 1], fill=bg_color, outline=self.border_color, width=2)
-
-        # Simulated 3D bevel:
-        # Top and Left highlight
-        draw.line([(3, 3), (self.width - 4, 3)], fill=self.edge_light[self.color], width=4)
-        draw.line([(3, 3), (3, self.height - 4)], fill=self.edge_light[self.color], width=4)
-
-        # Bottom and Right shadow
-        draw.line([(3, self.height - 4), (self.width - 4, self.height - 4)], fill=self.edge_dark[self.color], width=4)
-        draw.line([(self.width - 4, 3), (self.width - 4, self.height - 4)], fill=self.edge_dark[self.color], width=4)
-
-        # Text
-        bbox = draw.textbbox((0, 0), self.text, font=self.font)
-        text_width = bbox[2] - bbox[0]
-        text_height = bbox[3] - bbox[1]
-        text_x = (self.width - text_width) // 2
-        text_y = (self.height - text_height) // 2
-        draw.text((text_x, text_y), self.text, font=self.font, fill=self.text_color)
-
-        return img
-
-    def on_enter(self, event):
-        self._hovering = True
-        self.tk_image = ImageTk.PhotoImage(self.img_hover)
-        self.configure(image=self.tk_image)
-
-    def on_leave(self, event):
-        self._hovering = False
-        self.tk_image = ImageTk.PhotoImage(self.img_normal)
-        self.configure(image=self.tk_image)
-
-    def on_press(self, event):
-        if self.animation:
-            self.place_configure(y=self.winfo_y() + 2)
-
-    def on_release(self, event):
-        if self.animation:
-            self.place_configure(y=self.winfo_y() - 2)
-        if hasattr(self, '_hovering') and self._hovering and self.command:
-            self.command()
-
-# === Maps And Packs Cards ===
-class PacksCard(tk.Frame):
-    def __init__(self, parent, image_path, button_url, **kwargs):
-        super().__init__(parent, **kwargs)
-
-        # Outer frame (white border)
-        self.border = tk.Frame(self, bg="white", padx=2, pady=2)
-        self.border.pack()  # External spacing if needed
-
-        # Inner content frame (actual card)
-        self.card = tk.Frame(self.border, bg="#202020")
-        self.card.pack(fill="both", expand=True)
-
-        # Load and display image
-        img = Image.open(image_path).resize((350, 150))
-        self.photo = ImageTk.PhotoImage(img)
-        self.img_label = tk.Label(self.card, image=self.photo, bg="#202020", borderwidth=0, highlightthickness=0)
-        self.img_label.pack()
-
-        # Create button
-        self.btn = MinecraftButton(self.card, text="DOWNLOAD NOW", command=lambda: webbrowser.open(button_url), animation=False)
-        self.btn.pack()
-
-# === Main Application ===
-class MinecraftApp(tk.Tk):
+class WindCraft(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("WindCraft")
-        self.iconbitmap(resource_path("assets/icon.ico"))
-        self.geometry("405x720")
-        self.resizable(False, False)
-
-        # Load background image
-        bg_image = Image.open(resource_path("assets/background.jpg"))
-        eye_bg_image = Image.open(resource_path("assets/eye_bg.jpg"))
-        self.center_window(bg_image.width, bg_image.height)
-        self.bg_photo = ImageTk.PhotoImage(bg_image)
-        self.eye_bg_photo = ImageTk.PhotoImage(eye_bg_image)
-        self.thread = threading.Thread()
-        self.thread_stop_event = threading.Event()
-
-        self.bg_label = tk.Label(self, image=self.bg_photo)
-        self.bg_label.place(relwidth=1, relheight=1)
-
-        self.main_buttons = []
-
-        self.calc_button = MinecraftButton(self, text="CALCULATORS", command=self.show_calc_menu)
-        self.calc_button.place(x=27, y=210)
-        self.main_buttons.append(self.calc_button)
-
-        self.guide_button = MinecraftButton(self, text="IMAGE GUIDE", command=self.image_guide)
-        self.guide_button.place(x=27, y=300)
-        self.main_buttons.append(self.guide_button)
-
-        self.cache_button = MinecraftButton(self, text="CACHE CLEANER", command=self.show_cache_menu)
-        self.cache_button.place(x=27, y=390)
-        self.main_buttons.append(self.cache_button)
-
-        self.packs_button = MinecraftButton(self, text="MAPS AND PACKS", command=self.show_packs_menu)
-        self.packs_button.place(x=27, y=480)
-        self.main_buttons.append(self.packs_button)
-
-        self.help_button = MinecraftButton(self, text="HELP CENTER", command=self.help_center, color=3)
-        self.help_button.place(x=107, y=650)
-        self.main_buttons.append(self.help_button)
-
-        self.exit_button = MinecraftButton(self, text="EXIT", command=self.quit, color=1)
-        self.exit_button.place(x=28, y=650)
-        self.main_buttons.append(self.exit_button)
-
-        # Submenu buttons (hidden initially)
-        self.enchant_button = MinecraftButton(self, text="ENCHANT CALCULATOR", command=self.enchant_order)
-        self.stronghold_button = MinecraftButton(self, text="STRONGHOLD FINDER", command=self.eye_calculator)
-        self.lightcache_button = MinecraftButton(self, text="LIGHT CLEANER", command=cache_cleaner.delete_no_redownload)
-        self.heavycache_button = MinecraftButton(self, text="HEAVY CLEANER", command=cache_cleaner.delete_all)
-        self.lunarcache_button = MinecraftButton(self, text="LUNAR CLEANER", command=cache_cleaner.delete_lunar)
-        self.back_button = MinecraftButton(self, text="BACK", command=self.show_main_menu, color=1)
-
-        self.calc_buttons = [self.enchant_button, self.stronghold_button, self.back_button]
-        self.cache_buttons = [self.lightcache_button, self.heavycache_button, self.lunarcache_button, self.back_button]
-            
-        self.eye_output_label = tk.Label(self,text="Use F9 First",bg="#202020",fg="#FFFFFF",font=("Arial", 17))
-        self.eye_output_label_2 = tk.Label(self,text="Use F9 First",bg="#202020",fg="#FFFFFF",font=("Arial", 17))
-
-    def enchant_order(self):
-        enchant_calculator.show_window()
-
-    def eye_calculator(self):
-        self.eye_output_label.config(text="Use F9 First")
-        self.eye_output_label_2.config(text="Use F9 First")
-        self.thread_stop_event.clear()
-        self.after(1, self._do_eye_calc)
-    
-    def _do_eye_calc(self):
-        self.bg_label.configure(image=self.eye_bg_photo)
-        for btn in self.calc_buttons:
-            btn.place_forget()
-
-        self.eye_output_label.place(x=195, y=497)
-        self.eye_output_label_2.place(x=195, y=547)
-        self.back_button.place(x=28, y=650)
-
-        def run_eye_calc():
-            result = stronghold_calculator.findStronghold(self.thread_stop_event)
-            try:
-                result_nether = f"{int(result[0]/8)} , {int(result[1]/8)}"
-                result_over = f"{result[0]} , {result[1]}"
-            except:
-                result_over = "Failed"
-                result_nether = "Failed"
-            def update_labels():
-                self.eye_output_label.config(text=result_over)
-                self.eye_output_label_2.config(text=result_nether)
-            self.after(0,update_labels)
-
-        self.thread = threading.Thread(target=run_eye_calc)
-        self.thread.start()
-
-    def image_guide(self):
-        guide.show_window()
-
-    def show_packs_menu(self):
-        for btn in self.main_buttons:
-            btn.place_forget()
-        self.bg_label.configure(image='', bg="#202020")
-        self.scroll_canvas = tk.Canvas(self, width=405, height=640, bg="#202020", highlightthickness=0)
-        self.scroll_frame = tk.Frame(self.scroll_canvas, bg="#202020", padx=16)
-        self.scrollbar = tk.Scrollbar(self, orient="vertical", command=self.scroll_canvas.yview)
-        self.scroll_canvas.configure(yscrollcommand=self.scrollbar.set)
-
-        self.scroll_canvas.create_window((0, 0), window=self.scroll_frame, anchor="nw")
-        self.scroll_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
-
-        self.scroll_canvas.place(x=0, y=0)
-        self.scrollbar.place(x=385, y=0, relheight=1)
-
-        self.scroll_frame.bind("<Configure>", lambda e: self.scroll_canvas.configure(scrollregion=self.scroll_canvas.bbox("all")))
-
-        self.packs_lable = MinecraftButton(self.scroll_frame,text="MAPS AND PACKS",color=2)
-        self.packs_lable.pack(pady=20,padx=(2,0))
-
-        for _ in range(3):
-            pack_card = PacksCard(self.scroll_frame,image_path=resource_path("assets/packs/card1.jpg"),button_url=f"https://windcraft.sa-sa.ir")
-            pack_card.pack(pady=(20,5))
-
-        self.back_button.place(x=28, y=650)
-
-    def help_center(self):
-        webbrowser.open('https://windcraft.sa-sa.ir/docs')
-
-    def show_calc_menu(self):
-        self.after(1, self._do_show_calc_menu)
-
-    def _do_show_calc_menu(self):
-        for btn in self.main_buttons:
-            btn.place_forget()
-        self.enchant_button.place(x=27, y=210)
-        self.stronghold_button.place(x=27, y=300)
-        self.back_button.place(x=28, y=650)
-
-    def show_cache_menu(self):
-        self.after(1, self._do_show_cache_menu)
-
-    def _do_show_cache_menu(self):
-        for btn in self.main_buttons:
-            btn.place_forget()
-        self.lightcache_button.place(x=27, y=210)
-        self.heavycache_button.place(x=27, y=300)
-        self.lunarcache_button.place(x=27, y=390)
-        self.back_button.place(x=28, y=650)
-
-    def show_main_menu(self):
-        self.after(1, self._do_show_main_menu)
-
-    def _do_show_main_menu(self):
-        self.bg_label.configure(image=self.bg_photo)
-        for btn in self.calc_buttons:
-            btn.place_forget()
-
-        for btn in self.cache_buttons:
-            btn.place_forget()
-
-        if self.thread and self.thread.is_alive():
-            self.thread_stop_event.set()
-            self.thread.join(timeout=0.1)
-
-        self.eye_output_label.place_forget()
-        self.eye_output_label_2.place_forget()
-
-        if hasattr(self, 'scroll_canvas'):
-            self.scroll_canvas.unbind_all("<MouseWheel>")
-            self.scroll_canvas.destroy()
-            self.scrollbar.destroy()
-            self.scroll_frame.destroy()
-            self.back_button.place_forget()
-
-        for btn in self.main_buttons:
-            btn.place(x=btn.winfo_x(), y=btn.winfo_y())
-
-    def _on_mousewheel(self, event):
-        self.scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-    def center_window(self, width, height):
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width - width) // 2
-        y = (screen_height - height) // 2
-        self.geometry(f"{width}x{height}+{x}+{y-30}")
-
-# === Launch Sequence ===
-def show_splash_then_main():
-    root = MinecraftApp()
-    splash_duration = 3000
-    splash = SplashScreen(root, resource_path("assets/splash.jpg"), splash_duration)
-    root.withdraw()
-
-    def start_main():
-        splash.destroy()
-        check_for_update()
-        root.deiconify()
-
-    root.after(splash_duration, start_main)
-    root.mainloop()
-
-def check_for_update():
-    try:
-        response = requests.get("https://windcraft.sa-sa.ir/version.php", headers={"Request_Secret": "GCCk=91'G6q%(Fu1Acki"}, timeout=5)
-        response.raise_for_status()
-        remote_version = response.text.strip()
-        if remote_version != "1.0.0":
-            messagebox.showinfo("Update Available", f"A new version ({remote_version}) is available!\nPlease update from the website.")
-    except:
-        pass
-
-def resource_path(relative_path):
+        self.fonts = register_minecraft_fonts()
+        self.title_font = self.fonts["title"]
+        self.text_font = self.fonts["text"]
+        self.title("WindCraft • Minecraft Toolkit")
+        self.geometry("1150x650")
+        self.minsize(1100, 600)
+        self.configure(fg_color=BG)
         try:
-            base_path = sys._MEIPASS
+            self.iconbitmap(resource_path("assets/icon.ico"))
         except Exception:
-            base_path = os.path.abspath(".")
+            pass
 
-        return os.path.join(base_path, relative_path)
+        self.stop_event = threading.Event()
+        self.stronghold_worker = None
+        self._image_refs = []
+        self._build_shell()
+        self.show_home()
+        self.after(700, self.check_update)
 
-# === Run Application ===
+    def font(self, family="text", size=13, weight="normal"):
+        return (self.title_font if family == "title" else self.text_font, size, weight)
+
+    def image(self, path, size):
+        try:
+            with Image.open(resource_path(path)) as im:
+                source = im.convert("RGB")
+            photo = ctk.CTkImage(light_image=source, dark_image=source, size=size)
+            self._image_refs.append(photo)
+            return photo
+        except Exception:
+            return None
+
+    def _build_shell(self):
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
+
+        self.sidebar = ctk.CTkFrame(self, width=226, corner_radius=0, fg_color="#0B131A")
+        self.sidebar.grid(row=0, column=0, sticky="nsew")
+        self.sidebar.grid_propagate(False)
+
+        logo = self.image("assets/logo.png", (42, 42))
+        brand = ctk.CTkFrame(self.sidebar, fg_color="transparent")
+        brand.pack(fill="x", padx=18, pady=(24, 3))
+        if logo:
+            ctk.CTkLabel(brand, text="", image=logo).pack(side="left", padx=(0, 9))
+        ctk.CTkLabel(brand, text="WINDCRAFT", font=self.font("title", 23),
+                     text_color=GREEN).pack(side="left")
+        ctk.CTkLabel(self.sidebar, text="Best Minecraft Toolkit",
+                     font=self.font("text", 16, "bold"), text_color=MUTED
+                     ).pack(anchor="w", padx=21, pady=(5, 25))
+
+        self.nav_buttons = {}
+        nav_items = [
+            ("Home", "⌂", self.show_home),
+            ("Enchant Calculator", "📚", self.show_enchant),
+            ("Stronghold Finder", "👁", self.show_stronghold),
+            ("Image Guide", "🖼", self.show_guide),
+            ("Cache Cleaner", "🧹", self.show_cache),
+            ("Maps And Packs", "📦", self.show_packs),
+        ]
+        for name, glyph, command in nav_items:
+            button = ctk.CTkButton(
+                self.sidebar, text=f"{glyph}   {name}", anchor="w",
+                height=43, corner_radius=10, fg_color="transparent",
+                hover_color=PANEL2, text_color=TEXT, font=self.font("title", 16),
+                command=command,
+            )
+            button.pack(fill="x", padx=12, pady=3)
+            self.nav_buttons[name] = button
+
+        ctk.CTkFrame(self.sidebar, fg_color="#24343D", height=1).pack(
+            fill="x", padx=18, pady=17)
+        ctk.CTkButton(
+            self.sidebar, text="Help center ↗", height=40,
+            fg_color=PANEL2, hover_color="#304653", font=self.font("title", 16),
+            command=lambda: webbrowser.open("https://windcraft.sa-sa.ir/docs")
+        ).pack(side="bottom", fill="x", padx=14, pady=22)
+
+        self.content = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
+        self.content.grid(row=0, column=1, sticky="nsew")
+        self.content.grid_columnconfigure(0, weight=1)
+        self.content.grid_rowconfigure(1, weight=1)
+
+    def page(self, title, subtitle, scroll=True):
+        # Stop any active F9 capture when navigating away from a tool page.
+        if hasattr(self, "stop_event"):
+            self.stop_event.set()
+        for widget in self.content.winfo_children():
+            widget.destroy()
+        self._image_refs.clear()
+        head = ctk.CTkFrame(self.content, fg_color="transparent")
+        head.grid(row=0, column=0, sticky="ew", padx=30, pady=(25, 13))
+        ctk.CTkLabel(head, text=title, font=self.font("title", 27),
+                     text_color=TEXT).pack(anchor="w")
+        ctk.CTkLabel(head, text=subtitle, font=self.font("text", 12),
+                     text_color=MUTED).pack(anchor="w", pady=(5, 0))
+        if scroll:
+            body = ctk.CTkScrollableFrame(self.content, fg_color="transparent")
+        else:
+            body = ctk.CTkFrame(self.content, fg_color="transparent")
+        body.grid(row=1, column=0, sticky="nsew", padx=22, pady=(0, 18))
+        return body
+
+    def set_active(self, name):
+        for label, button in self.nav_buttons.items():
+            active = label == name
+            button.configure(
+                fg_color="#183C30" if active else "transparent",
+                text_color="#8DE0AA" if active else TEXT,
+            )
+
+    def card(self, parent, title, desc, button, command, image_path=None, accent=GREEN):
+        frame = ctk.CTkFrame(parent, fg_color=PANEL, corner_radius=15,
+                             border_width=1, border_color="#2A3C46")
+        frame.grid_columnconfigure(0, weight=1)
+        image = self.image(image_path, (78, 78)) if image_path else None
+        top = ctk.CTkFrame(frame, fg_color="transparent")
+        top.grid(row=0, column=0, sticky="ew", padx=17, pady=(16, 5))
+        if image:
+            ctk.CTkLabel(top, text="", image=image).pack(side="right", padx=(10, 0))
+        ctk.CTkLabel(top, text=title, font=self.font("title", 17),
+                     text_color=TEXT, anchor="w").pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(frame, text=desc, font=self.font("text", 11),
+                     text_color=MUTED, wraplength=360, justify="left"
+                     ).grid(row=1, column=0, sticky="w", padx=18, pady=(0, 13))
+        ctk.CTkButton(frame, text=button, command=command, height=37,
+                      fg_color=accent, hover_color="#278A50",
+                      text_color="#07140C", font=self.font("text", 11, "bold")
+                      ).grid(row=2, column=0, sticky="ew", padx=17, pady=(0, 16))
+        return frame
+
+    def show_home(self):
+        self.set_active("Home")
+        body = self.page("Your Minecraft command center",
+                         "A cleaner, faster home for the tools you use in-game.")
+        hero = ctk.CTkFrame(body, fg_color="#183C30", corner_radius=18)
+        hero.pack(fill="x", padx=7, pady=7)
+        hero.grid_columnconfigure(0, weight=1)
+        hero_image = self.image("assets/background.jpg", (220, 142))
+        left = ctk.CTkFrame(hero, fg_color="transparent")
+        left.grid(row=0, column=0, sticky="ew", padx=22, pady=19)
+        ctk.CTkLabel(left, text="READY TO PLAY?", font=self.font("text", 11, "bold"),
+                     text_color="#9FE7B9").pack(anchor="w", pady=(0, 5))
+        ctk.CTkLabel(left, text="Everything you need.\nOne launcher-inspired toolkit.",
+                     font=self.font("title", 24), text_color="white",
+                     justify="left").pack(anchor="w")
+        ctk.CTkLabel(left, text="Calculators • Guides • Launcher cleanup • Resources",
+                     font=self.font("text", 11), text_color="#C5E8D3"
+                     ).pack(anchor="w", pady=(8, 0))
+        if hero_image:
+            ctk.CTkLabel(hero, text="", image=hero_image).grid(
+                row=0, column=1, padx=18, pady=12, sticky="e")
+
+        grid = ctk.CTkFrame(body, fg_color="transparent")
+        grid.pack(fill="x", padx=5, pady=10)
+        grid.grid_columnconfigure((0, 1), weight=1)
+        cards = [
+            ("Enchant calculator", "Find the lowest-cost anvil merge order for your gear.",
+             "OPEN TOOL", self.show_enchant, "assets/enchant_order.jpg"),
+            ("Stronghold finder", "Triangulate a stronghold from two F3+C readings.",
+             "OPEN FINDER", self.show_stronghold, "assets/eye_bg.jpg"),
+            ("Image guide", "Visual references for potions, trades and speedrunning.",
+             "OPEN GUIDE", self.show_guide, "assets/guide_frame.jpg"),
+            ("Cache cleaner", "Free up launcher, Minecraft and Lunar Client cache space.",
+             "CLEAN CACHE", self.show_cache, "assets/packs/card1.jpg"),
+        ]
+        for i, (title, desc, label, fn, art) in enumerate(cards):
+            self.card(grid, title, desc, label, fn, art).grid(
+                row=i // 2, column=i % 2, sticky="nsew", padx=6, pady=6)
+        ctk.CTkLabel(body, text="Built for your next adventure.",
+                     text_color=MUTED, font=self.font("text", 11)
+                     ).pack(anchor="w", padx=12, pady=8)
+
+    def show_enchant(self):
+        self.set_active("Enchant calculator")
+        body = self.page("Enchantment workbench",
+                         "Choose your gear and enchantments, then calculate the optimal anvil sequence.",
+                         scroll=False)
+        enchant_calculator.show_window(body)
+
+    def show_stronghold(self):
+        self.set_active("Stronghold finder")
+        body = self.page("Stronghold finder",
+                         "Triangulate a stronghold using two in-game F3+C direction readings.",
+                         scroll=False)
+        body.grid_columnconfigure(0, weight=1)
+        panel = ctk.CTkFrame(body, fg_color=PANEL, corner_radius=16)
+        panel.pack(fill="both", expand=True, padx=6, pady=5)
+        panel.grid_columnconfigure(0, weight=1)
+        art = self.image("assets/eye_bg.jpg", (210, 118))
+        if art:
+            ctk.CTkLabel(panel, text="", image=art).grid(
+                row=0, column=0, padx=20, pady=(20, 4), sticky="w")
+        ctk.CTkLabel(panel, text="ENDER EYE TRIANGULATION",
+                     font=self.font("title", 19), text_color=GREEN
+                     ).grid(row=1, column=0, sticky="w", padx=22, pady=(12, 4))
+        ctk.CTkLabel(panel,
+                     text="In Minecraft, aim along the eye-of-ender trajectory and press F9 twice\n"
+                          "from two different positions. Keep Minecraft focused when pressing F9.",
+                     font=self.font("text", 12), text_color=MUTED, justify="left"
+                     ).grid(row=2, column=0, sticky="w", padx=22, pady=5)
+        status = ctk.CTkLabel(panel, text="READY • waiting to start",
+                              font=self.font("text", 13, "bold"), text_color="#8DE0AA")
+        status.grid(row=3, column=0, sticky="w", padx=22, pady=(18, 10))
+        results = ctk.CTkFrame(panel, fg_color="#111B22", corner_radius=12)
+        results.grid(row=4, column=0, sticky="ew", padx=20, pady=8)
+        results.grid_columnconfigure((0, 1), weight=1)
+        overworld = ctk.CTkLabel(results, text="OVERWORLD\n— , —",
+                                 font=self.font("title", 17), text_color=TEXT)
+        overworld.grid(row=0, column=0, padx=12, pady=18, sticky="ew")
+        nether = ctk.CTkLabel(results, text="NETHER\n— , —",
+                              font=self.font("title", 17), text_color=TEXT)
+        nether.grid(row=0, column=1, padx=12, pady=18, sticky="ew")
+
+        actions = ctk.CTkFrame(panel, fg_color="transparent")
+        actions.grid(row=5, column=0, sticky="ew", padx=20, pady=(12, 20))
+        actions.grid_columnconfigure((0, 1), weight=1)
+
+        def start():
+            if self.stronghold_worker and self.stronghold_worker.is_alive():
+                return
+            self.stop_event = threading.Event()
+            stop = self.stop_event
+            status.configure(text="LISTENING • press F9 twice in Minecraft")
+            overworld.configure(text="OVERWORLD\nWaiting for readings…")
+            nether.configure(text="NETHER\n— , —")
+            def worker():
+                try:
+                    result = stronghold_calculator.findStronghold(stop)
+                    if stop.is_set():
+                        return
+                    def finish():
+                        if result:
+                            x, z = result
+                            overworld.configure(text=f"OVERWORLD\n{x:,} , {z:,}")
+                            nether.configure(text=f"NETHER\n{int(x / 8):,} , {int(z / 8):,}")
+                            status.configure(text="COMPLETE • stronghold estimate calculated")
+                        else:
+                            status.configure(text="No result • try two distinct viewing angles")
+                    self.after(0, finish)
+                except Exception as exc:
+                    message = str(exc)
+                    self.after(0, lambda msg=message: status.configure(text=f"Finder error: {msg}"))
+            self.stronghold_worker = threading.Thread(target=worker, daemon=True)
+            self.stronghold_worker.start()
+
+        def stop():
+            self.stop_event.set()
+            status.configure(text="STOPPED")
+        ctk.CTkButton(actions, text="START LISTENING", height=42,
+                      font=self.font("text", 12, "bold"), command=start
+                      ).grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        ctk.CTkButton(actions, text="STOP", height=42, fg_color=PANEL2,
+                      hover_color="#344B57", command=stop
+                      ).grid(row=0, column=1, sticky="ew", padx=(6, 0))
+
+    def show_guide(self):
+        self.set_active("Image guide")
+        body = self.page("Image guide",
+                         "Minecraft visual references, now built into the launcher.")
+        guide.build_page(body)
+
+    def show_cache(self):
+        self.set_active("Cache cleaner")
+        body = self.page("Cache cleaner",
+                         "Choose a cleanup profile. Review the target paths before running.")
+        warning = ctk.CTkFrame(body, fg_color="#3A3020", corner_radius=10)
+        warning.pack(fill="x", padx=8, pady=8)
+        ctk.CTkLabel(warning,
+                     text="Cleanup only runs after confirmation. Cache files may be recreated by their launchers.",
+                     text_color="#F0D49A", font=self.font("text", 11),
+                     wraplength=760, justify="left"
+                     ).pack(anchor="w", padx=14, pady=12)
+        self.card(body, "Light cleaner",
+                  "Remove logs and cache folders that generally regenerate safely.",
+                  "RUN LIGHT CLEAN", lambda: self.clean(
+                      cache_cleaner.delete_no_redownload, "Light cleanup"),
+                  "assets/packs/card1.jpg").pack(fill="x", padx=8, pady=7)
+        self.card(body, "Heavy cleaner",
+                  "Also remove Minecraft server resource-pack cache data.",
+                  "RUN HEAVY CLEAN", lambda: self.clean(
+                      cache_cleaner.delete_all, "Heavy cleanup"),
+                  "assets/background.jpg", "#C98A48").pack(fill="x", padx=8, pady=7)
+        self.card(body, "Lunar cleaner",
+                  "Remove Lunar Client offline, launcher, game and texture cache folders.",
+                  "RUN LUNAR CLEAN", lambda: self.clean(
+                      cache_cleaner.delete_lunar, "Lunar cleanup"),
+                  "assets/eye_bg.jpg", "#6489C8").pack(fill="x", padx=8, pady=7)
+
+    def clean(self, fn, label):
+        if messagebox.askyesno(label,
+                               "This will permanently delete matching cache folders. Continue?",
+                               parent=self):
+            deleted = fn()
+            messagebox.showinfo(label, f"Removed {len(deleted)} path(s).", parent=self)
+
+    def show_packs(self):
+        self.set_active("Maps & packs")
+        body = self.page("Maps & packs", "Community resources from WindCraft.")
+        self.card(body, "WindCraft collection",
+                  "Explore maps, packs and community resources on the WindCraft website.",
+                  "VISIT WINDCRAFT ↗",
+                  lambda: webbrowser.open("https://windcraft.sa-sa.ir"),
+                  "assets/packs/card1.jpg").pack(fill="x", padx=8, pady=8)
+
+    def check_update(self):
+        try:
+            response = requests.get(
+                "https://windcraft.sa-sa.ir/version.php",
+                headers={"Request_Secret": "GCCk=91'G6q%(Fu1Acki"},
+                timeout=5,
+            )
+            response.raise_for_status()
+            if response.text.strip() != "1.0.0":
+                messagebox.showinfo(
+                    "Update available",
+                    f"Version {response.text.strip()} is available.",
+                    parent=self,
+                )
+        except Exception:
+            pass
+
+
 if __name__ == "__main__":
-    show_splash_then_main()
+    ctk.set_appearance_mode("dark")
+    ctk.set_default_color_theme("green")
+    app = WindCraft()
+    app.mainloop()
