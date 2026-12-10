@@ -79,7 +79,7 @@ class WindCraft(ctk.CTk):
     def image(self, path, size):
         try:
             with Image.open(resource_path(path)) as im:
-                source = im.convert("RGB")
+                source = im.convert("RGBA")
             photo = ctk.CTkImage(light_image=source, dark_image=source, size=size)
             self._image_refs.append(photo)
             return photo
@@ -146,10 +146,10 @@ class WindCraft(ctk.CTk):
         self._image_refs.clear()
         head = ctk.CTkFrame(self.content, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", padx=30, pady=(25, 13))
-        ctk.CTkLabel(head, text=title, font=self.font("title", 27),
+        ctk.CTkLabel(head, text=title, font=self.font("title", 26),
                      text_color=TEXT).pack(anchor="w")
-        ctk.CTkLabel(head, text=subtitle, font=self.font("text", 12),
-                     text_color=MUTED).pack(anchor="w", pady=(5, 0))
+        ctk.CTkLabel(head, text=subtitle, font=self.font("text", 17),
+                     text_color=MUTED).pack(anchor="w", pady=(5, 0), padx=4)
         if scroll:
             body = ctk.CTkScrollableFrame(self.content, fg_color="transparent")
         else:
@@ -169,19 +169,25 @@ class WindCraft(ctk.CTk):
         frame = ctk.CTkFrame(parent, fg_color=PANEL, corner_radius=15,
                              border_width=1, border_color="#2A3C46")
         frame.grid_columnconfigure(0, weight=1)
-        image = self.image(image_path, (78, 78)) if image_path else None
+        image = self.image(image_path, (70, 70)) if image_path else None
         top = ctk.CTkFrame(frame, fg_color="transparent")
-        top.grid(row=0, column=0, sticky="ew", padx=17, pady=(16, 5))
-        if image:
-            ctk.CTkLabel(top, text="", image=image).pack(side="right", padx=(10, 0))
-        ctk.CTkLabel(top, text=title, font=self.font("title", 17),
-                     text_color=TEXT, anchor="w").pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(frame, text=desc, font=self.font("text", 11),
-                     text_color=MUTED, wraplength=360, justify="left"
-                     ).grid(row=1, column=0, sticky="w", padx=18, pady=(0, 13))
+        top.grid(row=0, column=0, sticky="ew", padx=17, pady=(16, 13))
+
+        # Text container on the left
+        text_frame = ctk.CTkFrame(top, fg_color="transparent")
+        text_frame.pack(side="left", fill="both", expand=True)
+
+        ctk.CTkLabel(text_frame, text=title, font=self.font("title", 20),
+            text_color=TEXT, anchor="w").pack(side="top", fill="x", anchor="w", pady=(8, 5))
+
+        ctk.CTkLabel(text_frame, text=desc, font=self.font("text", 14),
+            text_color=MUTED, wraplength=260, justify="left", anchor="w"
+            ).pack(side="top", fill="x", anchor="w")
+
+        ctk.CTkLabel(top, text="", image=image).pack(side="right", padx=(10, 0))
         ctk.CTkButton(frame, text=button, command=command, height=37,
                       fg_color=accent, hover_color="#278A50",
-                      text_color="#07140C", font=self.font("text", 11, "bold")
+                      text_color="#07140C", font=self.font("title", 20)
                       ).grid(row=2, column=0, sticky="ew", padx=17, pady=(0, 16))
         return frame
 
@@ -192,12 +198,12 @@ class WindCraft(ctk.CTk):
         hero = ctk.CTkFrame(body, fg_color="#183C30", corner_radius=18)
         hero.pack(fill="x", padx=7, pady=7)
         hero.grid_columnconfigure(0, weight=1)
-        hero_image = self.image("assets/background.jpg", (220, 142))
+        hero_image = self.image("assets/home/hero.png", (100, 100))
         left = ctk.CTkFrame(hero, fg_color="transparent")
         left.grid(row=0, column=0, sticky="ew", padx=22, pady=19)
         ctk.CTkLabel(left, text="READY TO PLAY?", font=self.font("text", 11, "bold"),
                      text_color="#9FE7B9").pack(anchor="w", pady=(0, 5))
-        ctk.CTkLabel(left, text="Everything you need.\nOne launcher-inspired toolkit.",
+        ctk.CTkLabel(left, text="Everything you need in one toolkit.",
                      font=self.font("title", 24), text_color="white",
                      justify="left").pack(anchor="w")
         ctk.CTkLabel(left, text="Calculators • Guides • Launcher cleanup • Resources",
@@ -211,21 +217,18 @@ class WindCraft(ctk.CTk):
         grid.pack(fill="x", padx=5, pady=10)
         grid.grid_columnconfigure((0, 1), weight=1)
         cards = [
-            ("Enchant calculator", "Find the lowest-cost anvil merge order for your gear.",
-             "OPEN TOOL", self.show_enchant, "assets/enchant_order.jpg"),
-            ("Stronghold finder", "Triangulate a stronghold from two F3+C readings.",
-             "OPEN FINDER", self.show_stronghold, "assets/eye_bg.jpg"),
-            ("Image guide", "Visual references for potions, trades and speedrunning.",
-             "OPEN GUIDE", self.show_guide, "assets/guide_frame.jpg"),
-            ("Cache cleaner", "Free up launcher, Minecraft and Lunar Client cache space.",
-             "CLEAN CACHE", self.show_cache, "assets/packs/card1.jpg"),
+            ("Enchant calculator", "Find the lowest cost merge order.",
+             "OPEN TOOL", self.show_enchant, "assets/home/enchant.png"),
+            ("Stronghold finder", "Easily find stronghold location.",
+             "OPEN FINDER", self.show_stronghold, "assets/home/stronghold.png"),
+            ("Image guide", "Visual guide for everyone.",
+             "OPEN GUIDE", self.show_guide, "assets/home/guide.png"),
+            ("Cache cleaner", "Free up Minecraft cache space.",
+             "CLEAN CACHE", self.show_cache, "assets/home/cleaner.png"),
         ]
         for i, (title, desc, label, fn, art) in enumerate(cards):
             self.card(grid, title, desc, label, fn, art).grid(
                 row=i // 2, column=i % 2, sticky="nsew", padx=6, pady=6)
-        ctk.CTkLabel(body, text="Built for your next adventure.",
-                     text_color=MUTED, font=self.font("text", 11)
-                     ).pack(anchor="w", padx=12, pady=8)
 
     def show_enchant(self):
         self.set_active("Enchant calculator")
@@ -242,24 +245,29 @@ class WindCraft(ctk.CTk):
         body.grid_columnconfigure(0, weight=1)
         panel = ctk.CTkFrame(body, fg_color=PANEL, corner_radius=16)
         panel.pack(fill="both", expand=True, padx=6, pady=5)
-        panel.grid_columnconfigure(0, weight=1)
-        art = self.image("assets/eye_bg.jpg", (210, 118))
-        if art:
-            ctk.CTkLabel(panel, text="", image=art).grid(
-                row=0, column=0, padx=20, pady=(20, 4), sticky="w")
-        ctk.CTkLabel(panel, text="ENDER EYE TRIANGULATION",
+        panel.grid_columnconfigure(0, weight=3)
+        panel.grid_columnconfigure(1, weight=2)
+        panel.grid_rowconfigure(0, weight=1)
+
+        # Controls and result cards occupy the left; the eye artwork is kept
+        # in a dedicated right-hand grid cell and resized to the cell height.
+        info = ctk.CTkFrame(panel, fg_color="transparent")
+        info.grid(row=0, column=0, sticky="nsew", padx=(20, 10), pady=18)
+        info.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(info, text="ENDER EYE TRIANGULATION",
                      font=self.font("title", 19), text_color=GREEN
-                     ).grid(row=1, column=0, sticky="w", padx=22, pady=(12, 4))
-        ctk.CTkLabel(panel,
+                     ).grid(row=0, column=0, sticky="w", pady=(2, 8))
+        ctk.CTkLabel(info,
                      text="In Minecraft, aim along the eye-of-ender trajectory and press F9 twice\n"
                           "from two different positions. Keep Minecraft focused when pressing F9.",
-                     font=self.font("text", 12), text_color=MUTED, justify="left"
-                     ).grid(row=2, column=0, sticky="w", padx=22, pady=5)
-        status = ctk.CTkLabel(panel, text="READY • waiting to start",
+                     font=self.font("text", 12), text_color=MUTED, justify="left",
+                     wraplength=520
+                     ).grid(row=1, column=0, sticky="w", pady=5)
+        status = ctk.CTkLabel(info, text="READY • waiting to start",
                               font=self.font("text", 13, "bold"), text_color="#8DE0AA")
-        status.grid(row=3, column=0, sticky="w", padx=22, pady=(18, 10))
-        results = ctk.CTkFrame(panel, fg_color="#111B22", corner_radius=12)
-        results.grid(row=4, column=0, sticky="ew", padx=20, pady=8)
+        status.grid(row=2, column=0, sticky="w", pady=(15, 8))
+        results = ctk.CTkFrame(info, fg_color="#111B22", corner_radius=12)
+        results.grid(row=3, column=0, sticky="ew", pady=8)
         results.grid_columnconfigure((0, 1), weight=1)
         overworld = ctk.CTkLabel(results, text="OVERWORLD\n— , —",
                                  font=self.font("title", 17), text_color=TEXT)
@@ -267,10 +275,33 @@ class WindCraft(ctk.CTk):
         nether = ctk.CTkLabel(results, text="NETHER\n— , —",
                               font=self.font("title", 17), text_color=TEXT)
         nether.grid(row=0, column=1, padx=12, pady=18, sticky="ew")
-
-        actions = ctk.CTkFrame(panel, fg_color="transparent")
-        actions.grid(row=5, column=0, sticky="ew", padx=20, pady=(12, 20))
+        actions = ctk.CTkFrame(info, fg_color="transparent")
+        actions.grid(row=4, column=0, sticky="ew", pady=(10, 2))
         actions.grid_columnconfigure((0, 1), weight=1)
+
+        art_panel = ctk.CTkFrame(panel, fg_color="#111B22", corner_radius=14)
+        art_panel.grid(row=0, column=1, sticky="nsew", padx=(8, 18), pady=18)
+        art_panel.grid_rowconfigure(0, weight=1)
+        art_panel.grid_columnconfigure(0, weight=1)
+        art_label = ctk.CTkLabel(art_panel, text="", fg_color="transparent")
+        art_label.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        try:
+            from PIL import Image
+            eye_source = Image.open(resource_path("assets/eye_bg.jpg")).convert("RGBA")
+            art_label._source_image = eye_source
+            def resize_eye(_event=None):
+                w = max(1, art_panel.winfo_width() - 24)
+                h = max(1, art_panel.winfo_height() - 24)
+                ratio = min(w / eye_source.width, h / eye_source.height)
+                size = (max(1, int(eye_source.width * ratio)), max(1, int(eye_source.height * ratio)))
+                resized = eye_source.resize(size, Image.Resampling.LANCZOS)
+                photo = ctk.CTkImage(light_image=resized, dark_image=resized, size=size)
+                art_label.configure(image=photo)
+                art_label._photo = photo
+            art_panel.bind("<Configure>", resize_eye)
+            self.after(20, resize_eye)
+        except Exception:
+            ctk.CTkLabel(art_panel, text="Ender Eye", text_color=MUTED).grid(row=0, column=0)
 
         def start():
             if self.stronghold_worker and self.stronghold_worker.is_alive():

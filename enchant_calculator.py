@@ -138,8 +138,11 @@ class EnchantmentCalculator:
         self.enchant_frame=ctk.CTkScrollableFrame(self.left,fg_color="transparent");self.enchant_frame.pack(fill="both",expand=True,padx=10,pady=(0,10))
         right=ctk.CTkFrame(body,fg_color="#192630",corner_radius=14);right.grid(row=0,column=1,sticky="nsew",padx=(8,0))
         ctk.CTkLabel(right,text="OPTIMAL MERGE PLAN",font=(minecraft_font("assets/mctitle.ttf"),13,"bold"),text_color="#9DB0B8").pack(anchor="w",padx=18,pady=14)
-        self.results=ctk.CTkTextbox(right,font=("Consolas",12),fg_color="#111B22",text_color="#EAF1ED",wrap="word")
-        self.results.pack(fill="both",expand=True,padx=14,pady=(0,12));self.results.insert("1.0","Select enchantments, then calculate to see your optimal anvil sequence.")
+        self.summary = ctk.CTkLabel(right, text="Select enchantments, then calculate to see your optimal anvil sequence.",
+                                    font=("Consolas", 11), text_color="#EAF1ED", justify="left", anchor="w")
+        self.summary.pack(fill="x", padx=16, pady=(0, 8))
+        self.results = ctk.CTkScrollableFrame(right, fg_color="#111B22", corner_radius=10)
+        self.results.pack(fill="both", expand=True, padx=14, pady=(0, 12))
         self.progress=ctk.CTkProgressBar(right);self.progress.pack(fill="x",padx=15,pady=6);self.progress.set(0)
         self.progress_label=ctk.CTkLabel(right,text="No calculation yet",text_color="#9DB0B8");self.progress_label.pack(anchor="w",padx=16,pady=(0,12))
         foot=ctk.CTkFrame(self.root,fg_color="transparent");foot.pack(fill="x",padx=8,pady=(0,8))
@@ -188,13 +191,17 @@ class EnchantmentCalculator:
         cur["active"]=not cur["active"];cur["button"].configure(fg_color="#23834C" if cur["active"] else "#465761")
     def reset(self):
         self.allow_incompatible.set(False);self.allow_many.set(False);self.selected_item.set(list(self.item_map)[0])
-        self.update_enchants_list();self.results.delete("1.0","end");self.results.insert("1.0","Select enchantments, then calculate.");self.progress.set(0);self.progress_label.configure(text="No calculation yet")
+        self.update_enchants_list()
+        self.summary.configure(text="Select enchantments, then calculate to see your optimal anvil sequence.")
+        for child in self.results.winfo_children(): child.destroy()
+        self.progress.set(0);self.progress_label.configure(text="No calculation yet")
     def calculate(self):
         selected=[{"enchant":e,"level":l} for (e,l),v in self.selected_enchants.items() if v["active"]]
         if not selected:messagebox.showwarning("Missing enchantments","Select at least one enchantment.");return
         item_name=self.selected_item.get(); item_id=self.item_map[item_name]
         self.calc_btn.configure(state="disabled");self.reset_btn.configure(state="disabled");self.progress.set(0)
-        self.results.delete("1.0","end");self.results.insert("1.0","Calculating optimal merge sequence…\nThis may take a while with many books.")
+        self.summary.configure(text="Calculating optimal merge sequence… This may take a while with many books.")
+        for child in self.results.winfo_children(): child.destroy()
         threading.Thread(target=self._calculate_worker,args=(item_name,item_id,selected),daemon=True).start()
     def _calculate_worker(self,item_name,item_id,selected):
         try:
@@ -213,17 +220,100 @@ class EnchantmentCalculator:
             if best is None:raise ValueError("No valid merge sequence found. Try allowing incompatible enchantments or fewer enchantments.")
             steps=get_instructions(best.c)
             total_levels=sum(s[2] for s in steps);total_xp=sum(s[3] for s in steps)
-            lines=[f"ITEM: {item_name}",f"TOTAL ANVIL LEVELS: {total_levels}",f"TOTAL XP: {total_xp:,}","", "STEP-BY-STEP"]
-            for i,s in enumerate(steps,1):
-                def fmt(x):
-                    if "I" in x:return x["I"].replace("_"," ").title()
-                    return x.get("name","Book")
-                lines.append(f"{i:02d}. {fmt(s[0])}  +  {fmt(s[1])}  →  {s[2]} levels / {int(s[3]):,} XP")
-            self.root.after(0,lambda:self._finish("\n".join(lines)))
-        except Exception as e:self.root.after(0,lambda:self._finish("Calculation failed:\n"+str(e)))
-    def _finish(self,text):
-        self.results.delete("1.0","end");self.results.insert("1.0",text)
+            result_data = {"item_name": item_name, "item_id": item_id,
+                           "total_levels": total_levels, "total_xp": total_xp, "steps": steps}
+            self.root.after(0, lambda data=result_data: self._finish(data))
+        except Exception as e:self.root.after(0,lambda msg=str(e):self._finish_error(msg))
+
+    def _component_details(self, component, item_id):
+        leaves = []
+        def walk(node):
+            if "I" in node:
+                leaves.append(node["I"])
+            else:
+                if "L" in node: walk(node["L"])
+                if "R" in node: walk(node["R"])
+        walk(component)
+        has_item = item_id in leaves
+        enchants = sorted({name for name in leaves if name != item_id})
+        enchant_names = [name.replace("_", " ").title() for name in enchants]
+        if has_item:
+            label = self.selected_item.get()
+            if enchant_names: label += " (" + ", ".join(enchant_names) + ")"
+            icon_id = item_id
+        else:
+            label = "Book" + (" (" + ", ".join(enchant_names) + ")" if enchant_names else "")
+            icon_id = "book"
+        return label, icon_id
+
+    def _load_output_icon(self, icon_id, size=(34, 34)):
+        aliases = {
+            "gear": ["assets/enchant/gear.gif", "assets/enchant/gears.gif",
+                     "assets/gear.gif", "assets/gears.gif", "assets/anvil.gif"],
+        }
+        candidates = aliases.get(icon_id, [f"assets/enchant/{icon_id}.gif",
+                                            f"assets/enchant/{icon_id}.png"])
+        for path in candidates:
+            try:
+                with Image.open(resource_path(path)) as source:
+                    image = source.convert("RGBA")
+                image.thumbnail(size, Image.Resampling.LANCZOS)
+                photo = ctk.CTkImage(light_image=image, dark_image=image, size=image.size)
+                self._output_images.append(photo)
+                return photo
+            except Exception:
+                pass
+        return None
+
+    def _finish(self, result):
+        for child in self.results.winfo_children(): child.destroy()
+        self._output_images = []
+        self._output_icon_cache = {}
+        self.summary.configure(text=(f"ITEM: {result['item_name']}     •     "
+                                     f"TOTAL ANVIL LEVELS: {result['total_levels']}     •     "
+                                     f"TOTAL XP: {result['total_xp']:,}"))
+        ctk.CTkLabel(self.results, text="STEP-BY-STEP MERGE ORDER", anchor="w",
+                     font=(minecraft_font("assets/mctitle.ttf"), 12, "bold"),
+                     text_color="#9DB0B8").pack(fill="x", padx=12, pady=(10, 6))
+        for index, step in enumerate(result["steps"], 1):
+            left_text, left_icon = self._component_details(step[0], result["item_id"])
+            right_text, right_icon = self._component_details(step[1], result["item_id"])
+            row = ctk.CTkFrame(self.results, fg_color="#1B2A34", corner_radius=9)
+            row.pack(fill="x", padx=8, pady=4)
+            ctk.CTkLabel(row, text=f"{index:02d}", width=28, text_color="#8DE0AA",
+                         font=("Consolas", 11, "bold")).pack(side="left", padx=(8, 4), pady=8)
+            left_img = self._load_output_icon(left_icon)
+            if left_img:
+                ctk.CTkLabel(row, text="", image=left_img).pack(side="left", padx=4, pady=5)
+            ctk.CTkLabel(row, text=left_text, text_color="#F2F6F3", anchor="w",
+                         justify="left", wraplength=230,
+                         font=(minecraft_font("assets/mctext.ttf"), 11)).pack(side="left", padx=4, pady=7)
+            gear = self._output_icon_cache.get("gear")
+            if gear is None:
+                gear = self._load_output_icon("gear")
+                self._output_icon_cache["gear"] = gear or False
+            if gear is False: gear = None
+            if gear:
+                ctk.CTkLabel(row, text="", image=gear).pack(side="left", padx=5)
+            else:
+                ctk.CTkLabel(row, text="⚙", text_color="#8DA2AE",
+                             font=("Segoe UI Symbol", 18)).pack(side="left", padx=5)
+            right_img = self._load_output_icon(right_icon)
+            if right_img:
+                ctk.CTkLabel(row, text="", image=right_img).pack(side="left", padx=4, pady=5)
+            ctk.CTkLabel(row, text=right_text, text_color="#F2F6F3", anchor="w",
+                         justify="left", wraplength=230,
+                         font=(minecraft_font("assets/mctext.ttf"), 11)).pack(side="left", padx=4, pady=7)
+            ctk.CTkLabel(row, text=f"{step[2]} levels  •  {int(step[3]):,} XP",
+                         text_color="#8DE0AA", font=("Consolas", 10, "bold")
+                         ).pack(side="right", padx=10, pady=8)
         self.progress.set(1);self.progress_label.configure(text="Calculation complete")
+        self.calc_btn.configure(state="normal");self.reset_btn.configure(state="normal")
+
+    def _finish_error(self, message):
+        self.summary.configure(text="Calculation failed: " + message)
+        for child in self.results.winfo_children(): child.destroy()
+        self.progress_label.configure(text="Calculation failed")
         self.calc_btn.configure(state="normal");self.reset_btn.configure(state="normal")
 
 def show_window(parent):
