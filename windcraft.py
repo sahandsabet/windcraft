@@ -348,7 +348,10 @@ class WindCraft(ctk.CTk):
     def show_guide(self):
         self.set_active("Image Guide")
         body = self.page("Image guide",
-                         "Minecraft visual guide for any level of playing.")
+                         "Minecraft visual guide for any level of playing.",
+                         scroll=False)
+        body.grid_rowconfigure(0, weight=1)
+        body.grid_columnconfigure(0, weight=1)
         guide.build_page(body)
 
     def show_cache(self):

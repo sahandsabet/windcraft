@@ -18,100 +18,210 @@ def minecraft_font(path, fallback="Segoe UI"):
     return fallback
 
 
+
 class GuideImageViewer(ctk.CTkFrame):
-    """Clipped image viewport with wheel zoom and bounded click-and-drag panning."""
+    """Fast image viewer with cached rendering and smooth canvas panning."""
+
     def __init__(self, master, **kwargs):
         super().__init__(master, fg_color="#101820", corner_radius=10, **kwargs)
-        self.canvas = __import__("tkinter").Canvas(
-            self, bg="#101820", highlightthickness=0, bd=0
+
+        import tkinter as tk
+
+        self.canvas = tk.Canvas(
+            self,
+            bg="#101820",
+            highlightthickness=0,
+            bd=0
         )
         self.canvas.pack(fill="both", expand=True)
+
         self.source = None
         self.photo = None
+        self.image_id = None
+
         self.zoom = 1.0
         self.base_scale = 1.0
+
         self.offset_x = 0
         self.offset_y = 0
+
         self.drag_anchor = None
+        self.rendered_size = None
+        self.render_job = None
+
         self.canvas.bind("<Configure>", self._on_resize)
         self.canvas.bind("<ButtonPress-1>", self._start_drag)
         self.canvas.bind("<B1-Motion>", self._drag)
+        self.canvas.bind("<ButtonRelease-1>", self._stop_drag)
+
         self.canvas.bind("<MouseWheel>", self._wheel)
-        self.canvas.bind("<Button-4>", lambda _e: self._zoom_by(1.15))
-        self.canvas.bind("<Button-5>", lambda _e: self._zoom_by(1 / 1.15))
+        self.canvas.bind("<Button-4>", lambda e: self._zoom_by(1.15, (e.x, e.y)))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom_by(1 / 1.15, (e.x, e.y)))
 
     def set_image(self, image):
         self.source = image.convert("RGBA")
+
         self.zoom = 1.0
-        self.offset_x = self.offset_y = 0
-        self.after(30, self._render)
+        self.offset_x = 0
+        self.offset_y = 0
 
-    def _on_resize(self, _event=None):
-        if self.source is not None:
-            self._render()
+        self.rendered_size = None
 
-    def _base_dimensions(self):
-        w = max(1, self.canvas.winfo_width())
-        h = max(1, self.canvas.winfo_height())
-        # Fit to the viewport width; tall images are cropped to the viewport
-        # and can be inspected by dragging. The canvas clips all overflow.
-        scale = w / self.source.width
-        return scale, w, max(1, int(self.source.height * scale))
+        if self.image_id is not None:
+            self.canvas.delete(self.image_id)
+            self.image_id = None
 
-    def _render(self):
+        self._schedule_render()
+
+    def _schedule_render(self):
+        """Debounce expensive image resizing."""
         if self.source is None:
             return
-        cw = max(1, self.canvas.winfo_width())
-        ch = max(1, self.canvas.winfo_height())
-        self.base_scale, base_w, base_h = self._base_dimensions()
-        scale = self.base_scale * self.zoom
-        iw = max(1, int(self.source.width * scale))
-        ih = max(1, int(self.source.height * scale))
-        # Clamp offsets so the image always covers the viewport; no empty
-        # background can appear around it while zooming or panning.
+
+        if self.render_job is not None:
+            self.after_cancel(self.render_job)
+
+        self.render_job = self.after(35, self._render)
+
+    def _on_resize(self, _event=None):
+        self._schedule_render()
+
+    def _clamp_offsets(self, iw, ih, cw, ch):
         if iw <= cw:
             self.offset_x = (cw - iw) // 2
         else:
             self.offset_x = min(0, max(cw - iw, self.offset_x))
+
         if ih <= ch:
             self.offset_y = (ch - ih) // 2
         else:
             self.offset_y = min(0, max(ch - ih, self.offset_y))
-        resized = self.source.resize((iw, ih), Image.Resampling.LANCZOS)
-        self.photo = ImageTk.PhotoImage(resized)
-        self.canvas.delete("all")
-        self.canvas.create_image(self.offset_x, self.offset_y, image=self.photo, anchor="nw")
+
+    def _render(self):
+        """Resize and draw only when the image dimensions change."""
+        self.render_job = None
+
+        if self.source is None:
+            return
+
+        cw = max(1, self.canvas.winfo_width())
+        ch = max(1, self.canvas.winfo_height())
+
+        self.base_scale = cw / self.source.width
+        scale = self.base_scale * self.zoom
+
+        iw = max(1, int(self.source.width * scale))
+        ih = max(1, int(self.source.height * scale))
+
+        self._clamp_offsets(iw, ih, cw, ch)
+
+        # Reuse the cached PhotoImage if dimensions haven't changed.
+        if self.rendered_size != (iw, ih):
+
+            resized = self.source.resize(
+                (iw, ih),
+                Image.Resampling.BILINEAR
+            )
+
+            self.photo = ImageTk.PhotoImage(resized)
+            self.rendered_size = (iw, ih)
+
+            if self.image_id is None:
+                self.image_id = self.canvas.create_image(
+                    self.offset_x,
+                    self.offset_y,
+                    image=self.photo,
+                    anchor="nw"
+                )
+            else:
+                self.canvas.itemconfigure(
+                    self.image_id,
+                    image=self.photo
+                )
+
+        # Moving the image is cheap; no resizing or recreation.
+        if self.image_id is not None:
+            self.canvas.coords(
+                self.image_id,
+                self.offset_x,
+                self.offset_y
+            )
 
     def _zoom_by(self, factor, center=None):
         if self.source is None:
             return
-        old = self.zoom
-        self.zoom = min(4.0, max(1.0, self.zoom * factor))
-        if self.zoom == old:
+
+        old_zoom = self.zoom
+        new_zoom = min(4.0, max(1.0, old_zoom * factor))
+
+        if new_zoom == old_zoom:
             return
+
         if center is None:
-            center = (self.canvas.winfo_width() / 2, self.canvas.winfo_height() / 2)
+            center = (
+                self.canvas.winfo_width() / 2,
+                self.canvas.winfo_height() / 2
+            )
+
         cx, cy = center
-        ratio = self.zoom / old
-        self.offset_x = int(cx - (cx - self.offset_x) * ratio)
-        self.offset_y = int(cy - (cy - self.offset_y) * ratio)
-        self._render()
+        ratio = new_zoom / old_zoom
+
+        # Keep the point under the mouse in the same position.
+        self.offset_x = int(
+            cx - (cx - self.offset_x) * ratio
+        )
+        self.offset_y = int(
+            cy - (cy - self.offset_y) * ratio
+        )
+
+        self.zoom = new_zoom
+        self._schedule_render()
 
     def _wheel(self, event):
-        self._zoom_by(1.15 if event.delta > 0 else 1 / 1.15, (event.x, event.y))
+        factor = 1.15 if event.delta > 0 else 1 / 1.15
+        self._zoom_by(factor, (event.x, event.y))
         return "break"
 
     def _start_drag(self, event):
-        self.drag_anchor = (event.x, event.y, self.offset_x, self.offset_y)
+        self.drag_anchor = (
+            event.x,
+            event.y,
+            self.offset_x,
+            self.offset_y
+        )
         self.canvas.configure(cursor="fleur")
 
     def _drag(self, event):
-        if self.drag_anchor is None:
+        if self.drag_anchor is None or self.source is None:
             return
+
         x, y, ox, oy = self.drag_anchor
+
         self.offset_x = ox + event.x - x
         self.offset_y = oy + event.y - y
-        self._render()
+
+        # Calculate boundaries without rendering the image again.
+        cw = max(1, self.canvas.winfo_width())
+        ch = max(1, self.canvas.winfo_height())
+
+        if self.rendered_size is None:
+            return
+
+        iw, ih = self.rendered_size
+        self._clamp_offsets(iw, ih, cw, ch)
+
+        # Just move the existing canvas item.
+        if self.image_id is not None:
+            self.canvas.coords(
+                self.image_id,
+                self.offset_x,
+                self.offset_y
+            )
+
+    def _stop_drag(self, _event=None):
+        self.drag_anchor = None
+        self.canvas.configure(cursor="")
+
 
 
 def build_page(parent):
