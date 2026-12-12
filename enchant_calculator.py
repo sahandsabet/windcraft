@@ -124,20 +124,21 @@ class EnchantmentCalculator:
     def _build(self):
         controls=ctk.CTkFrame(self.root,fg_color="transparent");controls.pack(fill="x",padx=8,pady=10)
         items=self.data["items"]; self.item_map={i.replace("_"," ").title():i for i in items}
-        self.item_menu=ctk.CTkOptionMenu(controls,values=list(self.item_map),variable=self.selected_item,command=self.on_item_select,width=230,height=38)
+        self.item_menu=ctk.CTkOptionMenu(controls,values=list(self.item_map),variable=self.selected_item,font=(minecraft_font("assets/mctext.ttf"),14,"bold"),
+                                         dropdown_font=(minecraft_font("assets/mctext.ttf"),14,"bold"),command=self.on_item_select,width=230,height=38)
         self.item_menu.pack(side="left",padx=(0,10))
         self.item_preview=ctk.CTkLabel(controls,text="",width=42,height=42)
         self.item_preview.pack(side="left",padx=(0,12))
         self._item_preview_image=None
-        ctk.CTkCheckBox(controls,text="Allow incompatible",variable=self.allow_incompatible).pack(side="left",padx=10)
-        ctk.CTkCheckBox(controls,text="Allow more than 10",variable=self.allow_many).pack(side="left",padx=10)
+        ctk.CTkCheckBox(controls,text="Allow incompatible",variable=self.allow_incompatible,font=(minecraft_font("assets/mctext.ttf"),14)).pack(side="left",padx=10)
+        ctk.CTkCheckBox(controls,text="Allow more than 10",variable=self.allow_many,font=(minecraft_font("assets/mctext.ttf"),14)).pack(side="left",padx=10)
         body=ctk.CTkFrame(self.root,fg_color="transparent");body.pack(fill="both",expand=True,padx=8,pady=(0,10))
         body.grid_columnconfigure(0,weight=1);body.grid_columnconfigure(1,weight=2);body.grid_rowconfigure(0,weight=1)
         self.left=ctk.CTkFrame(body,fg_color="#192630",corner_radius=14);self.left.grid(row=0,column=0,sticky="nsew",padx=(0,8))
-        ctk.CTkLabel(self.left,text="AVAILABLE ENCHANTMENTS",font=(minecraft_font("assets/mctitle.ttf"),13,"bold"),text_color="#9DB0B8").pack(anchor="w",padx=16,pady=14)
+        ctk.CTkLabel(self.left,text="AVAILABLE ENCHANTMENTS",font=(minecraft_font("assets/mctitle.ttf"),15),text_color="#9DB0B8").pack(anchor="w",padx=16,pady=14)
         self.enchant_frame=ctk.CTkScrollableFrame(self.left,fg_color="transparent");self.enchant_frame.pack(fill="both",expand=True,padx=10,pady=(0,10))
         right=ctk.CTkFrame(body,fg_color="#192630",corner_radius=14);right.grid(row=0,column=1,sticky="nsew",padx=(8,0))
-        ctk.CTkLabel(right,text="OPTIMAL MERGE PLAN",font=(minecraft_font("assets/mctitle.ttf"),13,"bold"),text_color="#9DB0B8").pack(anchor="w",padx=18,pady=14)
+        ctk.CTkLabel(right,text="OPTIMAL MERGE PLAN",font=(minecraft_font("assets/mctitle.ttf"),15),text_color="#9DB0B8").pack(anchor="w",padx=18,pady=14)
         self.summary = ctk.CTkLabel(right, text="Select enchantments, then calculate to see your optimal anvil sequence.",
                                     font=("Consolas", 11), text_color="#EAF1ED", justify="left", anchor="w")
         self.summary.pack(fill="x", padx=16, pady=(0, 8))
@@ -146,8 +147,9 @@ class EnchantmentCalculator:
         self.progress=ctk.CTkProgressBar(right);self.progress.pack(fill="x",padx=15,pady=6);self.progress.set(0)
         self.progress_label=ctk.CTkLabel(right,text="No calculation yet",text_color="#9DB0B8");self.progress_label.pack(anchor="w",padx=16,pady=(0,12))
         foot=ctk.CTkFrame(self.root,fg_color="transparent");foot.pack(fill="x",padx=8,pady=(0,8))
-        self.reset_btn=ctk.CTkButton(foot,text="RESET",fg_color="#34434C",hover_color="#435761",command=self.reset,width=130);self.reset_btn.pack(side="left")
-        self.calc_btn=ctk.CTkButton(foot,text="CALCULATE OPTIMAL ORDER",command=self.calculate,height=42,font=(minecraft_font("assets/mctitle.ttf"),13,"bold"));self.calc_btn.pack(side="right")
+        self.reset_btn=ctk.CTkButton(foot,text="RESET",command=self.reset,fg_color="#844444",hover_color="#723939",height=42,font=(minecraft_font("assets/mctitle.ttf"),18))
+        self.reset_btn.pack(side="left")
+        self.calc_btn=ctk.CTkButton(foot,text="CALCULATE",command=self.calculate,height=42,font=(minecraft_font("assets/mctitle.ttf"),18));self.calc_btn.pack(side="right")
 
     def on_item_select(self,name):
         item_id=self.item_map.get(name)
@@ -172,7 +174,7 @@ class EnchantmentCalculator:
                 row=ctk.CTkFrame(self.enchant_frame,fg_color="#223440",corner_radius=8);row.pack(fill="x",pady=3)
                 ctk.CTkLabel(row,text=eid.replace("_"," ").title(),font=(minecraft_font("assets/mctext.ttf"),11,"bold"),anchor="w").pack(side="left",padx=9,fill="x",expand=True)
                 for lvl in range(1,details["levelMax"]+1):
-                    btn=ctk.CTkButton(row,text=str(lvl),width=30,height=28,fg_color="#465761",hover_color="#39B86B",command=lambda e=eid,l=lvl:self.toggle_enchant(e,l))
+                    btn=ctk.CTkButton(row,text=str(lvl),width=20,height=28,fg_color="#465761",hover_color="#39B86B",command=lambda e=eid,l=lvl:self.toggle_enchant(e,l))
                     btn.pack(side="left",padx=2,pady=5)
                     self.selected_enchants[(eid,lvl)]={"button":btn,"active":False}
     def toggle_enchant(self,eid,level):

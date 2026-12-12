@@ -24,9 +24,13 @@ BG = "#101820"
 PANEL = "#192630"
 PANEL2 = "#223440"
 GREEN = "#39B86B"
+YELLOW = "#C98A48"
+BLUE = "#6489C8"
 TEXT = "#F2F6F3"
 MUTED = "#9DB0B8"
-
+HOVERS = {GREEN: "#278D4F",
+          YELLOW: "#A36E34",
+          BLUE: "#4466A0"}
 
 def register_minecraft_fonts():
     """Register the supplied Minecraft fonts with Windows so Tk can use them."""
@@ -58,7 +62,7 @@ class WindCraft(ctk.CTk):
         self.title_font = self.fonts["title"]
         self.text_font = self.fonts["text"]
         self.title("WindCraft • Minecraft Toolkit")
-        self.geometry("1150x650")
+        self.geometry("1280x720")
         self.minsize(1100, 600)
         self.configure(fg_color=BG)
         try:
@@ -181,33 +185,33 @@ class WindCraft(ctk.CTk):
             text_color=TEXT, anchor="w").pack(side="top", fill="x", anchor="w", pady=(8, 5))
 
         ctk.CTkLabel(text_frame, text=desc, font=self.font("text", 14),
-            text_color=MUTED, wraplength=260, justify="left", anchor="w"
+            text_color=MUTED, justify="left", anchor="w"
             ).pack(side="top", fill="x", anchor="w")
 
         ctk.CTkLabel(top, text="", image=image).pack(side="right", padx=(10, 0))
         ctk.CTkButton(frame, text=button, command=command, height=37,
-                      fg_color=accent, hover_color="#278A50",
+                      fg_color=accent, hover_color=HOVERS[accent],
                       text_color="#07140C", font=self.font("title", 20)
                       ).grid(row=2, column=0, sticky="ew", padx=17, pady=(0, 16))
         return frame
 
     def show_home(self):
         self.set_active("Home")
-        body = self.page("Your Minecraft command center",
-                         "A cleaner, faster home for the tools you use in-game.")
+        body = self.page("Your Minecraft assistant is here",
+                         "Welcome back to WindCraft, a complete toolkit for Minecraft players.")
         hero = ctk.CTkFrame(body, fg_color="#183C30", corner_radius=18)
         hero.pack(fill="x", padx=7, pady=7)
         hero.grid_columnconfigure(0, weight=1)
         hero_image = self.image("assets/home/hero.png", (100, 100))
         left = ctk.CTkFrame(hero, fg_color="transparent")
         left.grid(row=0, column=0, sticky="ew", padx=22, pady=19)
-        ctk.CTkLabel(left, text="READY TO PLAY?", font=self.font("text", 11, "bold"),
+        ctk.CTkLabel(left, text="READY TO PLAY?", font=self.font("text", 14, "bold"),
                      text_color="#9FE7B9").pack(anchor="w", pady=(0, 5))
         ctk.CTkLabel(left, text="Everything you need in one toolkit.",
                      font=self.font("title", 24), text_color="white",
                      justify="left").pack(anchor="w")
-        ctk.CTkLabel(left, text="Calculators • Guides • Launcher cleanup • Resources",
-                     font=self.font("text", 11), text_color="#C5E8D3"
+        ctk.CTkLabel(left, text=" Just select the tool you need for your Minecraft world.",
+                     font=self.font("text", 14), text_color="#C5E8D3"
                      ).pack(anchor="w", pady=(8, 0))
         if hero_image:
             ctk.CTkLabel(hero, text="", image=hero_image).grid(
@@ -218,27 +222,27 @@ class WindCraft(ctk.CTk):
         grid.grid_columnconfigure((0, 1), weight=1)
         cards = [
             ("Enchant calculator", "Find the lowest cost merge order.",
-             "OPEN TOOL", self.show_enchant, "assets/home/enchant.png"),
+             "OPEN CALCULATOR", self.show_enchant, "assets/home/enchant.png"),
             ("Stronghold finder", "Easily find stronghold location.",
              "OPEN FINDER", self.show_stronghold, "assets/home/stronghold.png"),
-            ("Image guide", "Visual guide for everyone.",
+            ("Image guide", "Visual guide for every player.",
              "OPEN GUIDE", self.show_guide, "assets/home/guide.png"),
             ("Cache cleaner", "Free up Minecraft cache space.",
-             "CLEAN CACHE", self.show_cache, "assets/home/cleaner.png"),
+             "OPEN CLEANER", self.show_cache, "assets/home/cleaner.png"),
         ]
         for i, (title, desc, label, fn, art) in enumerate(cards):
             self.card(grid, title, desc, label, fn, art).grid(
                 row=i // 2, column=i % 2, sticky="nsew", padx=6, pady=6)
 
     def show_enchant(self):
-        self.set_active("Enchant calculator")
-        body = self.page("Enchantment workbench",
-                         "Choose your gear and enchantments, then calculate the optimal anvil sequence.",
+        self.set_active("Enchant Calculator")
+        body = self.page("Enchantment calculator",
+                         "Choose your gear and enchantments, then calculate the optimal merge order.",
                          scroll=False)
         enchant_calculator.show_window(body)
 
     def show_stronghold(self):
-        self.set_active("Stronghold finder")
+        self.set_active("Stronghold Finder")
         body = self.page("Stronghold finder",
                          "Triangulate a stronghold using two in-game F3+C direction readings.",
                          scroll=False)
@@ -342,37 +346,37 @@ class WindCraft(ctk.CTk):
                       ).grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
     def show_guide(self):
-        self.set_active("Image guide")
+        self.set_active("Image Guide")
         body = self.page("Image guide",
-                         "Minecraft visual references, now built into the launcher.")
+                         "Minecraft visual guide for any level of playing.")
         guide.build_page(body)
 
     def show_cache(self):
-        self.set_active("Cache cleaner")
+        self.set_active("Cache Cleaner")
         body = self.page("Cache cleaner",
-                         "Choose a cleanup profile. Review the target paths before running.")
+                         "Choose a cleanup profile to clean Minecraft cache.")
         warning = ctk.CTkFrame(body, fg_color="#3A3020", corner_radius=10)
         warning.pack(fill="x", padx=8, pady=8)
         ctk.CTkLabel(warning,
                      text="Cleanup only runs after confirmation. Cache files may be recreated by their launchers.",
-                     text_color="#F0D49A", font=self.font("text", 11),
+                     text_color="#F0D49A", font=self.font("text", 14),
                      wraplength=760, justify="left"
                      ).pack(anchor="w", padx=14, pady=12)
         self.card(body, "Light cleaner",
-                  "Remove logs and cache folders that generally regenerate safely.",
+                  "Remove logs and cache folders that regenerate safely.",
                   "RUN LIGHT CLEAN", lambda: self.clean(
                       cache_cleaner.delete_no_redownload, "Light cleanup"),
-                  "assets/packs/card1.jpg").pack(fill="x", padx=8, pady=7)
+                  "assets/cleaner/light.png").pack(fill="x", padx=8, pady=7)
         self.card(body, "Heavy cleaner",
                   "Also remove Minecraft server resource-pack cache data.",
                   "RUN HEAVY CLEAN", lambda: self.clean(
                       cache_cleaner.delete_all, "Heavy cleanup"),
-                  "assets/background.jpg", "#C98A48").pack(fill="x", padx=8, pady=7)
+                  "assets/cleaner/heavy.png", YELLOW).pack(fill="x", padx=8, pady=7)
         self.card(body, "Lunar cleaner",
-                  "Remove Lunar Client offline, launcher, game and texture cache folders.",
+                  "Remove Lunar Client game and texture cache folders.",
                   "RUN LUNAR CLEAN", lambda: self.clean(
                       cache_cleaner.delete_lunar, "Lunar cleanup"),
-                  "assets/eye_bg.jpg", "#6489C8").pack(fill="x", padx=8, pady=7)
+                  "assets/cleaner/lunar.png", BLUE).pack(fill="x", padx=8, pady=7)
 
     def clean(self, fn, label):
         if messagebox.askyesno(label,
