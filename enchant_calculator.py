@@ -274,9 +274,6 @@ class EnchantmentCalculator:
         self.summary.configure(text=(f"ITEM: {result['item_name']}     •     "
                                      f"TOTAL ANVIL LEVELS: {result['total_levels']}     •     "
                                      f"TOTAL XP: {result['total_xp']:,}"))
-        ctk.CTkLabel(self.results, text="STEP-BY-STEP MERGE ORDER", anchor="w",
-                     font=(minecraft_font("assets/mctitle.ttf"), 12, "bold"),
-                     text_color="#9DB0B8").pack(fill="x", padx=12, pady=(10, 6))
         for index, step in enumerate(result["steps"], 1):
             left_text, left_icon = self._component_details(step[0], result["item_id"])
             right_text, right_icon = self._component_details(step[1], result["item_id"])

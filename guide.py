@@ -233,10 +233,10 @@ def build_page(parent):
     sidebar = ctk.CTkFrame(page, width=190, corner_radius=14, fg_color="#14221D")
     sidebar.grid(row=0, column=0, sticky="nsw", padx=(0, 14), pady=4)
     sidebar.grid_propagate(False)
-    ctk.CTkLabel(sidebar, text="FIELD GUIDE", font=(minecraft_font("assets/mctitle.ttf"), 20),
-                 text_color="#62D995").pack(anchor="w", padx=16, pady=(20, 3))
-    ctk.CTkLabel(sidebar, text="VISUAL REFERENCES", font=(minecraft_font("assets/mctext.ttf"), 10),
-                 text_color="#A8B9B0").pack(anchor="w", padx=16, pady=(0, 18))
+    ctk.CTkLabel(sidebar, text="GUIDE SELECTION", font=(minecraft_font("assets/mctitle.ttf"), 20),
+                 text_color="#62D995").pack(padx=16, pady=(20, 3))
+    ctk.CTkLabel(sidebar, text="Visual Guide about anything.", font=(minecraft_font("assets/mctext.ttf"), 14),
+                 text_color="#A8B9B0").pack(padx=16, pady=(0, 18))
 
     view = ctk.CTkFrame(page, fg_color="#192630", corner_radius=14)
     view.grid(row=0, column=1, sticky="nsew", pady=4)
@@ -272,8 +272,8 @@ def build_page(parent):
             viewer.source = None
 
     for name in refs:
-        ctk.CTkButton(sidebar, text=name, height=42, anchor="w",
-                      font=(minecraft_font("assets/mctext.ttf"), 13),
+        ctk.CTkButton(sidebar, text=name, height=42,
+                      font=(minecraft_font("assets/mctitle.ttf"), 16),
                       command=lambda n=name: show(n)).pack(fill="x", padx=12, pady=4)
     show("Potions")
     return page

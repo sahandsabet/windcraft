@@ -291,7 +291,7 @@ class WindCraft(ctk.CTk):
         art_label.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
         try:
             from PIL import Image
-            eye_source = Image.open(resource_path("assets/eye_bg.jpg")).convert("RGBA")
+            eye_source = Image.open(resource_path("assets/stronghold.png")).convert("RGBA")
             art_label._source_image = eye_source
             def resize_eye(_event=None):
                 w = max(1, art_panel.winfo_width() - 24)
@@ -389,7 +389,7 @@ class WindCraft(ctk.CTk):
             messagebox.showinfo(label, f"Removed {len(deleted)} path(s).", parent=self)
 
     def show_packs(self):
-        self.set_active("Maps & packs")
+        self.set_active("Maps And Packs")
         body = self.page("Maps & packs", "Community resources from WindCraft.")
         self.card(body, "WindCraft collection",
                   "Explore maps, packs and community resources on the WindCraft website.",
