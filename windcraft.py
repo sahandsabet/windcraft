@@ -26,11 +26,13 @@ PANEL2 = "#223440"
 GREEN = "#39B86B"
 YELLOW = "#C98A48"
 BLUE = "#6489C8"
+RED = "#844444"
 TEXT = "#F2F6F3"
 MUTED = "#9DB0B8"
 HOVERS = {GREEN: "#278D4F",
           YELLOW: "#A36E34",
-          BLUE: "#4466A0"}
+          BLUE: "#4466A0",
+          RED: "#723939"}
 
 def register_minecraft_fonts():
     """Register the supplied Minecraft fonts with Windows so Tk can use them."""
@@ -249,72 +251,73 @@ class WindCraft(ctk.CTk):
         body.grid_columnconfigure(0, weight=1)
         panel = ctk.CTkFrame(body, fg_color=PANEL, corner_radius=16)
         panel.pack(fill="both", expand=True, padx=6, pady=5)
-        panel.grid_columnconfigure(0, weight=3)
-        panel.grid_columnconfigure(1, weight=2)
+        panel.grid_columnconfigure(0, weight=1)
+        panel.grid_columnconfigure(1, weight=0)
         panel.grid_rowconfigure(0, weight=1)
 
-        # Controls and result cards occupy the left; the eye artwork is kept
-        # in a dedicated right-hand grid cell and resized to the cell height.
+        # Keep the controls on the left and place the eye artwork at the
+        # top-right directly on the main panel, without a separate frame.
         info = ctk.CTkFrame(panel, fg_color="transparent")
         info.grid(row=0, column=0, sticky="nsew", padx=(20, 10), pady=18)
         info.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(info, text="ENDER EYE TRIANGULATION",
-                     font=self.font("title", 19), text_color=GREEN
-                     ).grid(row=0, column=0, sticky="w", pady=(2, 8))
+        ctk.CTkLabel(info, text="How to use calculator",
+                     font=self.font("title", 20), text_color=BLUE
+                     ).grid(row=0, column=0, pady=(2, 6))
         ctk.CTkLabel(info,
-                     text="In Minecraft, aim along the eye-of-ender trajectory and press F9 twice\n"
-                          "from two different positions. Keep Minecraft focused when pressing F9.",
-                     font=self.font("text", 12), text_color=MUTED, justify="left",
+                     text="1. Press START button.\n"
+                          "2. Use the guide page. \n"
+                          "3. Get exact locations.",
+                     font=self.font("text", 16), text_color=MUTED,
                      wraplength=520
-                     ).grid(row=1, column=0, sticky="w", pady=5)
-        status = ctk.CTkLabel(info, text="READY • waiting to start",
-                              font=self.font("text", 13, "bold"), text_color="#8DE0AA")
-        status.grid(row=2, column=0, sticky="w", pady=(15, 8))
+                     ).grid(row=1, column=0, pady=5)
+        status = ctk.CTkLabel(info, text="Press START to begin.",
+                              font=self.font("text", 20, "bold"), text_color="#8DE0AA")
+        status.grid(row=2, column=0, pady=(28, 8))
         results = ctk.CTkFrame(info, fg_color="#111B22", corner_radius=12)
         results.grid(row=3, column=0, sticky="ew", pady=8)
         results.grid_columnconfigure((0, 1), weight=1)
-        overworld = ctk.CTkLabel(results, text="OVERWORLD\n— , —",
-                                 font=self.font("title", 17), text_color=TEXT)
-        overworld.grid(row=0, column=0, padx=12, pady=18, sticky="ew")
-        nether = ctk.CTkLabel(results, text="NETHER\n— , —",
-                              font=self.font("title", 17), text_color=TEXT)
-        nether.grid(row=0, column=1, padx=12, pady=18, sticky="ew")
+
+        ctk.CTkLabel(results, text="OVERWORLD", font=self.font("title", 18), text_color=TEXT
+                    ).grid(row=0, column=0, padx=12, pady=(18,0), sticky="ew")
+        ctk.CTkLabel(results, text="NETHER", font=self.font("title", 18), text_color=TEXT
+                    ).grid(row=0, column=1, padx=12, pady=(18,0), sticky="ew")
+
+        overworld = ctk.CTkLabel(results, text="Press Start",
+                                 font=("Consolas", 18), text_color=TEXT)
+        overworld.grid(row=1, column=0, padx=12, pady=(4,16), sticky="ew")
+        nether = ctk.CTkLabel(results, text="Press Start",
+                              font=("Consolas", 18), text_color=TEXT)
+        nether.grid(row=1, column=1, padx=12, pady=(4,16), sticky="ew")
         actions = ctk.CTkFrame(info, fg_color="transparent")
         actions.grid(row=4, column=0, sticky="ew", pady=(10, 2))
         actions.grid_columnconfigure((0, 1), weight=1)
 
-        art_panel = ctk.CTkFrame(panel, fg_color="#111B22", corner_radius=14)
-        art_panel.grid(row=0, column=1, sticky="nsew", padx=(8, 18), pady=18)
-        art_panel.grid_rowconfigure(0, weight=1)
-        art_panel.grid_columnconfigure(0, weight=1)
-        art_label = ctk.CTkLabel(art_panel, text="", fg_color="transparent")
-        art_label.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        art_label = ctk.CTkLabel(panel, text="", fg_color="transparent")
+        art_label.grid(row=0, column=1, sticky="ne", padx=(8, 18), pady=(12, 0))
         try:
             from PIL import Image
             eye_source = Image.open(resource_path("assets/stronghold.png")).convert("RGBA")
             art_label._source_image = eye_source
-            def resize_eye(_event=None):
-                w = max(1, art_panel.winfo_width() - 24)
-                h = max(1, art_panel.winfo_height() - 24)
-                ratio = min(w / eye_source.width, h / eye_source.height)
-                size = (max(1, int(eye_source.width * ratio)), max(1, int(eye_source.height * ratio)))
-                resized = eye_source.resize(size, Image.Resampling.LANCZOS)
-                photo = ctk.CTkImage(light_image=resized, dark_image=resized, size=size)
-                art_label.configure(image=photo)
-                art_label._photo = photo
-            art_panel.bind("<Configure>", resize_eye)
-            self.after(20, resize_eye)
+            image_width = 400
+            image_height = max(1, int(image_width * eye_source.height / eye_source.width))
+            resized = eye_source.resize((image_width, image_height), Image.Resampling.LANCZOS)
+            photo = ctk.CTkImage(
+                light_image=resized, dark_image=resized,
+                size=(image_width, image_height)
+            )
+            art_label.configure(image=photo)
+            art_label._photo = photo
         except Exception:
-            ctk.CTkLabel(art_panel, text="Ender Eye", text_color=MUTED).grid(row=0, column=0)
+            art_label.configure(text="Ender Eye", text_color=MUTED)
 
         def start():
             if self.stronghold_worker and self.stronghold_worker.is_alive():
                 return
             self.stop_event = threading.Event()
             stop = self.stop_event
-            status.configure(text="LISTENING • press F9 twice in Minecraft")
-            overworld.configure(text="OVERWORLD\nWaiting for readings…")
-            nether.configure(text="NETHER\n— , —")
+            status.configure(text="Press F9 twice in Minecraft")
+            overworld.configure(text="Waiting for F9…")
+            nether.configure(text="Waiting for F9…")
             def worker():
                 try:
                     result = stronghold_calculator.findStronghold(stop)
@@ -323,11 +326,11 @@ class WindCraft(ctk.CTk):
                     def finish():
                         if result:
                             x, z = result
-                            overworld.configure(text=f"OVERWORLD\n{x:,} , {z:,}")
-                            nether.configure(text=f"NETHER\n{int(x / 8):,} , {int(z / 8):,}")
-                            status.configure(text="COMPLETE • stronghold estimate calculated")
+                            overworld.configure(text=f"x= {x:,} | z= {z:,}")
+                            nether.configure(text=f"x= {int(x / 8):,} | z= {int(z / 8):,}")
+                            status.configure(text="Stronghold location calculated")
                         else:
-                            status.configure(text="No result • try two distinct viewing angles")
+                            status.configure(text="No result • try different angles")
                     self.after(0, finish)
                 except Exception as exc:
                     message = str(exc)
@@ -337,12 +340,15 @@ class WindCraft(ctk.CTk):
 
         def stop():
             self.stop_event.set()
-            status.configure(text="STOPPED")
-        ctk.CTkButton(actions, text="START LISTENING", height=42,
-                      font=self.font("text", 12, "bold"), command=start
+            status.configure(text="Press START to begin.")
+            overworld.configure(text="Press Start")
+            nether.configure(text="Press Start")
+        ctk.CTkButton(actions, text="START", height=42,
+                      font=self.font("title", 16), command=start
                       ).grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        ctk.CTkButton(actions, text="STOP", height=42, fg_color=PANEL2,
-                      hover_color="#344B57", command=stop
+        ctk.CTkButton(actions, text="STOP", height=42,
+                      font=self.font("title", 16), command=stop,
+                      fg_color=RED, hover_color=HOVERS[RED],
                       ).grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
     def show_guide(self):
