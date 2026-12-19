@@ -86,7 +86,7 @@ class WindCraft(ctk.CTk):
         self.show_home()
 
         # Let Tk paint the splash first, then reveal the completed application.
-        self.after(2000, self._finish_splash)
+        self.after(3000, self._finish_splash)
 
     def _show_splash(self):
         """Show a centered, animated startup screen using assets/splash.png."""
@@ -234,7 +234,7 @@ class WindCraft(ctk.CTk):
         ctk.CTkButton(
             self.sidebar, text="Help center ↗", height=40,
             fg_color=PANEL2, hover_color="#304653", font=self.font("title", 16),
-            command=lambda: webbrowser.open("https://windcraft.sa-sa.ir/docs")
+            command=lambda: webbrowser.open("https://windcraft.serein.ir/docs")
         ).pack(side="bottom", fill="x", padx=14, pady=22)
 
         self.content = ctk.CTkFrame(self, fg_color=BG, corner_radius=0)
@@ -361,7 +361,7 @@ class WindCraft(ctk.CTk):
         info = ctk.CTkFrame(panel, fg_color="transparent")
         info.grid(row=0, column=0, sticky="nsew", padx=(20, 10), pady=18)
         info.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(info, text="How to use calculator",
+        ctk.CTkLabel(info, text="How to use finder",
                      font=self.font("title", 20), text_color=BLUE
                      ).grid(row=0, column=0, pady=(2, 6))
         ctk.CTkLabel(info,
