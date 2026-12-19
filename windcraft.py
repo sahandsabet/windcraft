@@ -118,7 +118,7 @@ class WindCraft(ctk.CTk):
             ("Stronghold Finder", "👁", self.show_stronghold),
             ("Image Guide", "🖼", self.show_guide),
             ("Cache Cleaner", "🧹", self.show_cache),
-            ("Maps And Packs", "📦", self.show_packs),
+            # ("Maps And Packs", "📦", self.show_packs),
         ]
         for name, glyph, command in nav_items:
             button = ctk.CTkButton(
@@ -175,7 +175,9 @@ class WindCraft(ctk.CTk):
         frame = ctk.CTkFrame(parent, fg_color=PANEL, corner_radius=15,
                              border_width=1, border_color="#2A3C46")
         frame.grid_columnconfigure(0, weight=1)
-        image = self.image(image_path, (70, 70)) if image_path else None
+        image = None
+        if image_path:
+            image = self.image(image_path, (140, 70) if "assets/packs/" in image_path else (70,70))
         top = ctk.CTkFrame(frame, fg_color="transparent")
         top.grid(row=0, column=0, sticky="ew", padx=17, pady=(16, 13))
 
@@ -396,22 +398,29 @@ class WindCraft(ctk.CTk):
 
     def show_packs(self):
         self.set_active("Maps And Packs")
-        body = self.page("Maps & packs", "Community resources from WindCraft.")
-        self.card(body, "WindCraft collection",
-                  "Explore maps, packs and community resources on the WindCraft website.",
-                  "VISIT WINDCRAFT ↗",
-                  lambda: webbrowser.open("https://windcraft.sa-sa.ir"),
-                  "assets/packs/card1.jpg").pack(fill="x", padx=8, pady=8)
+        body = self.page("Maps and Packs", "Community resources from WindCraft.")
+        grid = ctk.CTkFrame(body, fg_color="transparent")
+        grid.pack(fill="x")
+        grid.grid_columnconfigure((0, 1), weight=1)
+        packs = [
+            ("Maps and Worlds", "Explore maps, worlds and\ncommunity resources online.",
+                "DOWNLOAD ↗", "https://windcraft.sa-sa.ir", "assets/packs/card1.jpg"),
+            ("Resource Packs", "Minecraft ResourcePacks for\nSurvival, Bedwars, and etc.",
+                "DOWNLOAD ↗", "https://windcraft.sa-sa.ir", "assets/packs/card1.jpg"),
+        ]
+        for i, (title, desc, label, fn, art) in enumerate(packs):
+            self.card(grid, title, desc, label, lambda: webbrowser.open(fn), art).grid(
+                row=i // 2, column=i % 2, sticky="nsew", padx=6, pady=6)
 
     def check_update(self):
         try:
             response = requests.get(
-                "https://windcraft.sa-sa.ir/version.php",
+                "https://windcraft.serein.ir/version.php",
                 headers={"Request_Secret": "GCCk=91'G6q%(Fu1Acki"},
                 timeout=5,
             )
             response.raise_for_status()
-            if response.text.strip() != "1.0.0":
+            if response.text.strip() != "2.0.0":
                 messagebox.showinfo(
                     "Update available",
                     f"Version {response.text.strip()} is available.",
