@@ -1,30 +1,44 @@
 # WindCraft
 
-CustomTkinter Minecraft toolkit. The app keeps its tools embedded in one responsive window.
+**WindCraft** is a free Minecraft toolbox designed specifically for **noob to advanced players**. It offers a suite of useful utilities to enhance your Minecraft gameplay experience on Windows.
 
-## Install
+---
 
-```bash
-python -m pip install -r requirements.txt
-python windcraft.py
-```
+## 🔧 Features
 
-## Assets
+- 🧮 **Enchantment Order Calculator** – Optimize your XP and gear upgrades.
+- 🧭 **Stronghold Finder** – Quickly triangulate stronghold locations for faster runs.
+- 🧹 **Minecraft Cache Cleaner** – Clear unnecessary files to reduce lag and improve load times.
+- 🖼️ **Image Guide Viewer** – Load useful reference images while playing.
+- 📦 **Mods and Packs** - Download high-quality **speedrun maps**, **resource packs**, **datapacks**, **mods**, and **plugins** through a visual **card-based interface**. 
+- ✨ **More features coming soon...**
 
-Place the original `assets` folder beside `windcraft.py`. The source archive provided for this revision did not include the binary asset folder, so it is intentionally not replaced with generated placeholders.
+---
 
-Expected artwork and fonts include:
+## ❗ Important Notes
 
-- `assets/background.jpg`, `assets/eye_bg.jpg`, `assets/enchant_order.jpg`, `assets/guide_frame.jpg`
-- `assets/logo.png`, `assets/icon.ico`
-- `assets/mctitle.ttf`, `assets/mctext.ttf`
-- `assets/guide/potions.jpg`, `assets/guide/trades.jpg`, `assets/guide/speedrun.jpg`
-- `assets/enchant/book.gif` and item GIFs under `assets/enchant/`
-- Optional merge decoration: `assets/enchant/gear.gif` (also checks `gears.gif` and root-level gear/anvil GIFs)
+- ✅ WindCraft is **free to use**, but:
+  - ❌ You may **not copy, reuse, or modify** the code or assets in this project.
+  - ❌ **Reverse engineering, decompilation, or disassembly** of the application is strictly **prohibited**.
 
-The app loads PNG/GIF alpha as RGBA so transparent pixels remain transparent over the dark UI.
+---
 
-## Notes
+## 📦 Platform Support
 
-- Stronghold capture uses F9 and the `keyboard` package. On some systems it may need elevated permissions.
-- The guide viewer starts fitted to the viewport width. Scroll to zoom and drag to pan; the canvas clips the image and constrains panning so blank edges do not appear.
+- 🖥️ **Windows only**
+- Developed by **Serein** and **Sahand Sabet**  
+  🌐 [https://serein.ir](https://serein.ir)
+
+---
+
+## 📜 License
+
+> All rights reserved.  
+> This repository and its contents are protected under copyright law.  
+> You may not copy, redistribute, modify, or use any part of this project in your own software without **explicit written permission** from the authors.
+
+---
+
+## 📬 Contact
+
+For questions, bug reports, or feedback, please reach out via [official website](https://windcraft.serein.ir).
