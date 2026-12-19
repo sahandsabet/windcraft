@@ -64,7 +64,9 @@ class WindCraft(ctk.CTk):
         self.title_font = self.fonts["title"]
         self.text_font = self.fonts["text"]
         self.title("WindCraft • Minecraft Toolkit")
-        self.geometry("1280x720")
+        x = (self.winfo_screenwidth() - 1280) // 2
+        y = (self.winfo_screenheight() - 720) // 2
+        self.geometry(f"1280x720+{x}+{y}")
         self.minsize(1100, 600)
         self.configure(fg_color=BG)
         try:
@@ -72,12 +74,109 @@ class WindCraft(ctk.CTk):
         except Exception:
             pass
 
+        # Keep the main window hidden until the launcher-style splash is ready.
+        self.withdraw()
+        self._splash_photo = None
+        self._show_splash()
+
         self.stop_event = threading.Event()
         self.stronghold_worker = None
         self._image_refs = []
         self._build_shell()
         self.show_home()
-        self.after(700, self.check_update)
+
+        # Let Tk paint the splash first, then reveal the completed application.
+        self.after(2000, self._finish_splash)
+
+    def _show_splash(self):
+        """Show a centered, animated startup screen using assets/splash.png."""
+        self.splash = ctk.CTkToplevel(self)
+        self.splash.withdraw()
+        self.splash.overrideredirect(True)
+        self.splash.configure(fg_color=BG)
+
+        # Use the artwork's natural proportions, capped to a sensible desktop size.
+        splash_w, splash_h = 900, 540
+        try:
+            with Image.open(resource_path("assets/splash.png")) as im:
+                artwork = im.convert("RGBA")
+            artwork.thumbnail((splash_w, 475), Image.Resampling.LANCZOS)
+            image_size = artwork.size
+            self._splash_photo = ctk.CTkImage(
+                light_image=artwork,
+                dark_image=artwork,
+                size=image_size
+            )
+            splash_w = max(620, image_size[0])
+            splash_h = image_size[1] + 88
+        except Exception:
+            # Keep a polished fallback if the splash asset is missing.
+            image_size = None
+
+        self.splash.geometry(f"{splash_w}x{splash_h}")
+        self.splash.update_idletasks()
+        # Center the splash over the main app rather than independently using
+        # screen coordinates; this avoids DPI / multi-monitor offset differences.
+        self.update_idletasks()
+        x = (self.winfo_screenwidth() + self.winfo_width() - splash_w) // 2
+        y = (self.winfo_screenheight() - splash_h) // 2
+        self.splash.geometry(f"{splash_w}x{splash_h}+{x}+{y}")
+
+        shell = ctk.CTkFrame(
+            self.splash,
+            fg_color="#111C23",
+            corner_radius=0,
+            border_width=1,
+            border_color="#294039"
+        )
+        shell.pack(fill="both", expand=True)
+        ctk.CTkLabel(
+            shell,
+            text="",
+            image=self._splash_photo,
+            fg_color="transparent"
+        ).pack(fill="both", expand=True, padx=1, pady=(1, 0))
+
+        loading = ctk.CTkFrame(shell, fg_color="#111C23", corner_radius=0)
+        loading.pack(fill="x", padx=22, pady=(15, 25))
+        loading.grid_columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(
+            loading,
+            text="Preparing your world ...",
+            font=(self.text_font, 20),
+            text_color="#B9C9C1"
+        ).grid(row=0, column=0, pady=(0, 15))
+
+        self._splash_progress = ctk.CTkProgressBar(
+            loading,
+            height=7,
+            corner_radius=5,
+            fg_color="#263A35",
+            progress_color=GREEN,
+            mode="indeterminate"
+        )
+        self._splash_progress.grid(row=1, column=0, sticky="ew")
+        self._splash_progress.start()
+
+        self.splash.deiconify()
+        self.splash.lift()
+        self.splash.attributes("-topmost", True)
+
+    def _finish_splash(self):
+        """Close the splash and reveal the fully constructed main window."""
+        try:
+            if hasattr(self, "_splash_progress"):
+                self._splash_progress.stop()
+            if hasattr(self, "splash") and self.splash.winfo_exists():
+                self.splash.destroy()
+        except Exception:
+            pass
+
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+        self.after(500, self.check_update)
 
     def font(self, family="text", size=13, weight="normal"):
         return (self.title_font if family == "title" else self.text_font, size, weight)
