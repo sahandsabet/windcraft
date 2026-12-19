@@ -1,24 +1,4 @@
-import os
-import sys
-import ctypes
-import shutil
-import getpass
-import tkinter as tk
-from tkinter import messagebox
-from PIL import Image, ImageDraw, ImageFont, ImageTk
-
-def is_admin():
-    try:
-        return ctypes.windll.shell32.IsUserAnAdmin()
-    except:
-        return False
-
-if not is_admin():
-    ctypes.windll.shell32.ShellExecuteW(
-        None, "runas", sys.executable, ' '.join([f'"{arg}"' for arg in sys.argv]), None, 1
-    )
-    sys.exit()
-
+import os, shutil, getpass
 username = getpass.getuser()
 
 no_redownload_paths = [
@@ -91,28 +71,21 @@ no_redownload_paths = [path.format(username) for path in no_redownload_paths]
 redownload_paths = [path.format(username) for path in redownload_paths]
 
 def delete_paths(paths):
-    deleted = []
+    deleted=[]
     for path in paths:
         if os.path.exists(path):
             try:
-                if os.path.isfile(path):
-                    os.remove(path)
-                else:
-                    shutil.rmtree(path)
+                shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
                 deleted.append(path)
-            except Exception as e:
+            except OSError:
                 pass
     return deleted
 
 def delete_no_redownload():
-    deleted = delete_paths(no_redownload_paths)
-    messagebox.showinfo("Done", f"Deleted {len(deleted)} light data.")
+    return delete_paths(no_redownload_paths)
 
 def delete_all():
-    all_paths = no_redownload_paths + redownload_paths
-    deleted = delete_paths(all_paths)
-    messagebox.showinfo("Done", f"Deleted {len(deleted)} total paths.")
+    return delete_paths(no_redownload_paths + redownload_paths)
 
 def delete_lunar():
-    deleted = delete_paths(lunar_paths)
-    messagebox.showinfo("Done", f"Deleted {len(deleted)} Lunar data paths.")
+    return delete_paths(lunar_paths)

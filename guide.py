@@ -1,143 +1,294 @@
-import tkinter as tk
-from PIL import Image, ImageTk, ImageFont, ImageDraw
 import os
 import sys
+import customtkinter as ctk
+from PIL import Image, ImageTk, ImageFont
 
-class MinecraftButton(tk.Label):
-    def __init__(self, master, text, command=None, **kwargs):
-        self.master = master
-        self.width = 200
-        self.height = 50
-        self.text = text
-        self.command = command
-        self.bg_color = "#008c45"
-        self.bg_hover = "#0f7340"
-        self.text_color = "#FFFFFF"
-        self.edge_light = "#0dba62"
-        self.edge_dark = "#013d01"
-        self.border_color = "#000000"
-        self.font_path = resource_path("assets/mctitle.ttf")
-        try:
-            self.font = ImageFont.truetype(self.font_path, 22)
-        except:
-            self.font = ImageFont.load_default()
-        self.img_normal = self.render_button(self.bg_color)
-        self.img_hover = self.render_button(self.bg_hover)
-        self.tk_image = ImageTk.PhotoImage(self.img_normal, master=master)
-        super().__init__(master, image=self.tk_image, bd=0, **kwargs)
-        self.bind("<Enter>", self.on_enter)
-        self.bind("<Leave>", self.on_leave)
-        self.bind("<ButtonPress-1>", self.on_press)
-        self.bind("<ButtonRelease-1>", self.on_release)
 
-    def render_button(self, bg_color):
-        img = Image.new("RGB", (self.width, self.height), bg_color)
-        draw = ImageDraw.Draw(img)
-        draw.rectangle([0, 0, self.width - 1, self.height - 1], fill=bg_color, outline=self.border_color, width=2)
-        draw.line([(3, 3), (self.width - 4, 3)], fill=self.edge_light, width=4)
-        draw.line([(3, 3), (3, self.height - 4)], fill=self.edge_light, width=4)
-        draw.line([(3, self.height - 4), (self.width - 4, self.height - 4)], fill=self.edge_dark, width=4)
-        draw.line([(self.width - 4, 3), (self.width - 4, self.height - 4)], fill=self.edge_dark, width=4)
-        bbox = draw.textbbox((0, 0), self.text, font=self.font)
-        text_width = bbox[2] - bbox[0]
-        text_height = bbox[3] - bbox[1]
-        text_x = (self.width - text_width) // 2
-        text_y = (self.height - text_height) // 2
-        draw.text((text_x, text_y), self.text, font=self.font, fill=self.text_color)
-        return img
+def resource_path(path):
+    return os.path.join(getattr(sys, "_MEIPASS", os.path.abspath(".")), path)
 
-    def on_enter(self, event):
-        self.tk_image = ImageTk.PhotoImage(self.img_hover, master=self.master)
-        self.configure(image=self.tk_image)
 
-    def on_leave(self, event):
-        self.tk_image = ImageTk.PhotoImage(self.img_normal, master=self.master)
-        self.configure(image=self.tk_image)
+def minecraft_font(path, fallback="Segoe UI"):
+    try:
+        font_path = resource_path(path)
+        if os.path.isfile(font_path):
+            return ImageFont.truetype(font_path, 16).getname()[0]
+    except Exception:
+        pass
+    return fallback
 
-    def on_press(self, event):
-        self.place_configure(y=self.winfo_y() + 2)
 
-    def on_release(self, event):
-        self.place_configure(y=self.winfo_y() - 2)
-        if self.command:
-            self.command()
 
-# ---------------- GUI Layout ------------------
+class GuideImageViewer(ctk.CTkFrame):
+    """Fast image viewer with cached rendering and smooth canvas panning."""
 
-def center_window(win, width, height):
-    screen_width = win.winfo_screenwidth()
-    screen_height = win.winfo_screenheight()
-    x = (screen_width - width) // 2
-    y = (screen_height - height) // 2
-    win.geometry(f"{width}x{height}+{x}+{y-40}")
+    def __init__(self, master, **kwargs):
+        super().__init__(master, fg_color="#101820", corner_radius=10, **kwargs)
 
-def resource_path(relative_path):
-        try:
-            base_path = sys._MEIPASS
-        except Exception:
-            base_path = os.path.abspath(".")
+        import tkinter as tk
 
-        return os.path.join(base_path, relative_path)
+        self.canvas = tk.Canvas(
+            self,
+            bg="#101820",
+            highlightthickness=0,
+            bd=0
+        )
+        self.canvas.pack(fill="both", expand=True)
 
-def show_window():
-    root = tk.Toplevel()
-    root.title("Image Guide")
-    root.iconbitmap(resource_path("assets/icon.ico"))
-    center_window(root, 970, 720)
-    root.resizable(False, False)
+        self.source = None
+        self.photo = None
+        self.image_id = None
 
-    # Background images
-    btn_bg = ImageTk.PhotoImage(Image.open(resource_path("assets/guide_buttons.jpg")), master=root)
-    img_bg = ImageTk.PhotoImage(Image.open(resource_path("assets/guide_frame.jpg")), master=root)
+        self.zoom = 1.0
+        self.base_scale = 1.0
 
-    # Left frame with background
-    button_frame = tk.Frame(root, width=250, height=720)
-    button_frame.place(x=0, y=0)
+        self.offset_x = 0
+        self.offset_y = 0
 
-    # Add background label inside the frame
-    bg_label = tk.Label(button_frame, image=btn_bg)
-    bg_label.image = btn_bg
-    bg_label.place(relwidth=1, relheight=1)
+        self.drag_anchor = None
+        self.rendered_size = None
+        self.render_job = None
 
-    # Right frame with background
-    image_frame = tk.Label(root, image=img_bg)
-    image_frame.image = img_bg
-    image_frame.place(x=250, y=0, width=720, height=720)
+        self.canvas.bind("<Configure>", self._on_resize)
+        self.canvas.bind("<ButtonPress-1>", self._start_drag)
+        self.canvas.bind("<B1-Motion>", self._drag)
+        self.canvas.bind("<ButtonRelease-1>", self._stop_drag)
 
-    image_label = tk.Label(image_frame, bg="gray")
-    image_label.place(relx=0.5, rely=0.5, anchor="center")
+        self.canvas.bind("<MouseWheel>", self._wheel)
+        self.canvas.bind("<Button-4>", lambda e: self._zoom_by(1.15, (e.x, e.y)))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom_by(1 / 1.15, (e.x, e.y)))
 
-    def show_image(image_file):
-        try:
-            img = Image.open(image_file)
-            try:
-                resample = Image.Resampling.LANCZOS
-            except AttributeError:
-                resample = Image.LANCZOS
-            img = img.resize((720, 720), resample)
-            img_tk = ImageTk.PhotoImage(img, master=image_label)
-            image_label.configure(image=img_tk)
-            image_label.image = img_tk  # Keep reference to prevent GC
-        except Exception as e:
-            print(f"Error loading image: {e}")
+    def set_image(self, image):
+        self.source = image.convert("RGBA")
 
-    # Buttons
-    images = {
-        "Potions": resource_path("assets/guide/potions.jpg"),
-        "Trades": resource_path("assets/guide/trades.jpg"),
-        "Speedrun": resource_path("assets/guide/speedrun.jpg")
+        self.zoom = 1.0
+        self.offset_x = 0
+        self.offset_y = 0
+
+        self.rendered_size = None
+
+        if self.image_id is not None:
+            self.canvas.delete(self.image_id)
+            self.image_id = None
+
+        self._schedule_render()
+
+    def _schedule_render(self):
+        """Debounce expensive image resizing."""
+        if self.source is None:
+            return
+
+        if self.render_job is not None:
+            self.after_cancel(self.render_job)
+
+        self.render_job = self.after(35, self._render)
+
+    def _on_resize(self, _event=None):
+        self._schedule_render()
+
+    def _clamp_offsets(self, iw, ih, cw, ch):
+        if iw <= cw:
+            self.offset_x = (cw - iw) // 2
+        else:
+            self.offset_x = min(0, max(cw - iw, self.offset_x))
+
+        if ih <= ch:
+            self.offset_y = (ch - ih) // 2
+        else:
+            self.offset_y = min(0, max(ch - ih, self.offset_y))
+
+    def _render(self):
+        """Resize and draw only when the image dimensions change."""
+        self.render_job = None
+
+        if self.source is None:
+            return
+
+        cw = max(1, self.canvas.winfo_width())
+        ch = max(1, self.canvas.winfo_height())
+
+        self.base_scale = cw / self.source.width
+        scale = self.base_scale * self.zoom
+
+        iw = max(1, int(self.source.width * scale))
+        ih = max(1, int(self.source.height * scale))
+
+        self._clamp_offsets(iw, ih, cw, ch)
+
+        # Reuse the cached PhotoImage if dimensions haven't changed.
+        if self.rendered_size != (iw, ih):
+
+            resized = self.source.resize(
+                (iw, ih),
+                Image.Resampling.BILINEAR
+            )
+
+            self.photo = ImageTk.PhotoImage(resized)
+            self.rendered_size = (iw, ih)
+
+            if self.image_id is None:
+                self.image_id = self.canvas.create_image(
+                    self.offset_x,
+                    self.offset_y,
+                    image=self.photo,
+                    anchor="nw"
+                )
+            else:
+                self.canvas.itemconfigure(
+                    self.image_id,
+                    image=self.photo
+                )
+
+        # Moving the image is cheap; no resizing or recreation.
+        if self.image_id is not None:
+            self.canvas.coords(
+                self.image_id,
+                self.offset_x,
+                self.offset_y
+            )
+
+    def _zoom_by(self, factor, center=None):
+        if self.source is None:
+            return
+
+        old_zoom = self.zoom
+        new_zoom = min(4.0, max(1.0, old_zoom * factor))
+
+        if new_zoom == old_zoom:
+            return
+
+        if center is None:
+            center = (
+                self.canvas.winfo_width() / 2,
+                self.canvas.winfo_height() / 2
+            )
+
+        cx, cy = center
+        ratio = new_zoom / old_zoom
+
+        # Keep the point under the mouse in the same position.
+        self.offset_x = int(
+            cx - (cx - self.offset_x) * ratio
+        )
+        self.offset_y = int(
+            cy - (cy - self.offset_y) * ratio
+        )
+
+        self.zoom = new_zoom
+        self._schedule_render()
+
+    def _wheel(self, event):
+        factor = 1.15 if event.delta > 0 else 1 / 1.15
+        self._zoom_by(factor, (event.x, event.y))
+        return "break"
+
+    def _start_drag(self, event):
+        self.drag_anchor = (
+            event.x,
+            event.y,
+            self.offset_x,
+            self.offset_y
+        )
+        self.canvas.configure(cursor="fleur")
+
+    def _drag(self, event):
+        if self.drag_anchor is None or self.source is None:
+            return
+
+        x, y, ox, oy = self.drag_anchor
+
+        self.offset_x = ox + event.x - x
+        self.offset_y = oy + event.y - y
+
+        # Calculate boundaries without rendering the image again.
+        cw = max(1, self.canvas.winfo_width())
+        ch = max(1, self.canvas.winfo_height())
+
+        if self.rendered_size is None:
+            return
+
+        iw, ih = self.rendered_size
+        self._clamp_offsets(iw, ih, cw, ch)
+
+        # Just move the existing canvas item.
+        if self.image_id is not None:
+            self.canvas.coords(
+                self.image_id,
+                self.offset_x,
+                self.offset_y
+            )
+
+    def _stop_drag(self, _event=None):
+        self.drag_anchor = None
+        self.canvas.configure(cursor="")
+
+
+
+def build_page(parent):
+    page = ctk.CTkFrame(parent, fg_color="transparent")
+    page.pack(fill="both", expand=True)
+    page.grid_columnconfigure(1, weight=1)
+    page.grid_rowconfigure(0, weight=1)
+
+    sidebar = ctk.CTkFrame(page, width=190, corner_radius=14, fg_color="#14221D")
+    sidebar.grid(row=0, column=0, sticky="nsw", padx=(0, 14), pady=4)
+    sidebar.grid_propagate(False)
+    ctk.CTkLabel(sidebar, text="GUIDE SELECTION", font=(minecraft_font("assets/mctitle.ttf"), 20),
+                 text_color="#62D995").pack(padx=16, pady=(20, 3))
+    ctk.CTkLabel(sidebar, text="Visual Guide about anything.", font=(minecraft_font("assets/mctext.ttf"), 14),
+                 text_color="#A8B9B0").pack(padx=16, pady=(0, 18))
+
+    view = ctk.CTkFrame(page, fg_color="#192630", corner_radius=14)
+    view.grid(row=0, column=1, sticky="nsew", pady=4)
+    view.grid_columnconfigure(0, weight=1)
+    view.grid_rowconfigure(1, weight=1)
+    title = ctk.CTkLabel(view, text="Choose a guide", font=(minecraft_font("assets/mctitle.ttf"), 22))
+    title.grid(row=0, column=0, sticky="w", padx=16, pady=(12, 8))
+    viewer = GuideImageViewer(view)
+    viewer.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
+
+    refs = {
+        "Potions": "assets/guide/potions.jpg",
+        "Trades": "assets/guide/trades.jpg",
+        "Speedrun": "assets/guide/speedrun.jpg",
     }
+    loaded = {}
 
-    y_pos = 150
-    for label, img_file in images.items():
-        MinecraftButton(button_frame, text=label, command=lambda f=img_file: show_image(f)).place(x=25, y=y_pos)
-        y_pos += 70
-    
-    root.grab_set()
-    root.focus_force()
-    root.lift()
-    root.attributes("-topmost", True)
-    root.after_idle(root.attributes, '-topmost', False)
+    def show(name):
+        title.configure(text=f"{name}  •  Scroll to zoom · Drag to pan")
+        try:
+            if name not in loaded:
+                with Image.open(resource_path(refs[name])) as source:
+                    loaded[name] = source.convert("RGBA")
+            viewer.set_image(loaded[name])
+        except Exception:
+            viewer.canvas.delete("all")
+            viewer.canvas.create_text(
+                max(1, viewer.canvas.winfo_width() // 2),
+                max(1, viewer.canvas.winfo_height() // 2),
+                text=f"{name} guide image is missing.\\nExpected: {refs[name]}",
+                fill="#9DB0B8", justify="center"
+            )
+            viewer.source = None
+
+    for name in refs:
+        ctk.CTkButton(sidebar, text=name, height=42,
+                      font=(minecraft_font("assets/mctitle.ttf"), 16),
+                      command=lambda n=name: show(n)).pack(fill="x", padx=12, pady=4)
+    show("Potions")
+    return page
+
+
+def show_window(parent=None):
+    if parent is None:
+        root = ctk.CTk()
+        root.title("WindCraft • Image guide")
+        root.geometry("1000x720")
+        build_page(root)
+        root.mainloop()
+    else:
+        return build_page(parent)
+
 
 if __name__ == "__main__":
     show_window()

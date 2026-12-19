@@ -93,441 +93,230 @@ def all_merge_orders(items):
                             flag = False
                     except:
                         continue
-                    
-class MinecraftButton(tk.Label):
-    def __init__(self, master, text, color,command=None, **kwargs):
-        self.width = 190
-        self.height = 55
-        self.text = text
-        self.color = int(color)
-        self.color_ = int(color)
-        self.command = command
-        self.enabled = True
 
-        self.bg_color = ["#008c45","#de0a26","#5e5e5e"]
-        self.bg_hover = ["#0f7340","#b80b22"]
-        self.text_color = "#FFFFFF"
-        self.edge_light = ["#0dba62","#ff1f3c","#828282"]    # Top-left highlight
-        self.edge_dark = ["#013d01","#4f0711","#454545"]     # Bottom-right shadow
-        self.disabled_color = ["#636363","#828282","#4a4a4a"]
-        self.border_color = "#000000"
+import customtkinter as ctk
+from tkinter import messagebox
+from itertools import combinations
+import threading, os, sys
+import data
 
-        self.font_path = resource_path("assets/mctitle.ttf")
-        try:
-            self.font = ImageFont.truetype(self.font_path, 20)
-        except:
-            self.font = ImageFont.load_default()
+def minecraft_font(path, fallback="Segoe UI"):
+    try:
+        font_path = resource_path(path)
+        if os.path.isfile(font_path):
+            return ImageFont.truetype(font_path, 16).getname()[0]
+    except Exception:
+        pass
+    return fallback
 
-        img_normal = self.render_button(self.color,False)
-        img_hover = self.render_button(self.color,True)
-
-
-        self.tk_image_normal = ImageTk.PhotoImage(img_normal)
-        self.tk_image_hover = ImageTk.PhotoImage(img_hover)
-
-        self.tk_image = self.tk_image_normal
-        super().__init__(master, image=self.tk_image, bg="#111111", bd=0, **kwargs)
-
-
-        self.bind("<Enter>", self.on_enter)
-        self.bind("<Leave>", self.on_leave)
-        self.bind("<ButtonPress-1>", self.on_press)
-        self.bind("<ButtonRelease-1>", self.on_release)
-
-    def render_button(self, color_index, hover):
-        btn_bg = self.bg_hover[color_index] if hover else self.bg_color[color_index]
-        img = Image.new("RGB", (self.width, self.height), btn_bg)
-        draw = ImageDraw.Draw(img)
-
-        # Outer border
-        draw.rectangle([0, 0, self.width - 1, self.height - 1], fill=btn_bg, outline=self.border_color, width=2)
-
-        # Simulated 3D bevel:
-        # Top and Left highlight
-        draw.line([(3, 3), (self.width - 4, 3)], fill=self.edge_light[color_index], width=2)
-        draw.line([(3, 3), (3, self.height - 4)], fill=self.edge_light[color_index], width=2)
-
-        # Bottom and Right shadow
-        draw.line([(3, self.height - 4), (self.width - 4, self.height - 4)], fill=self.edge_dark[color_index], width=3)
-        draw.line([(self.width - 4, 3), (self.width - 4, self.height - 4)], fill=self.edge_dark[color_index], width=3)
-
-        # Text
-        bbox = draw.textbbox((0, 0), self.text, font=self.font)
-        text_width = bbox[2] - bbox[0]
-        text_height = bbox[3] - bbox[1]
-        text_x = (self.width - text_width) // 2
-        text_y = (self.height - text_height) // 2
-        draw.text((text_x, text_y), self.text, font=self.font, fill=self.text_color)
-
-        return img
-
-    def on_enter(self, event):
-        if not self.enabled:
-            return
-        self.tk_image = self.tk_image_hover
-        self.configure(image=self.tk_image)
-
-    def on_leave(self, event):
-        if not self.enabled:
-            self.tk_image = self.tk_image_disabled
-        else:
-            self.tk_image = self.tk_image_normal
-        self.configure(image=self.tk_image)
-
-
-    def on_press(self, event):
-        if not self.enabled:
-            return
-        self.place_configure(y=self.winfo_y() + 2)
-
-    def on_release(self, event):
-        if not self.enabled:
-            return
-        self.place_configure(y=self.winfo_y() - 2)
-        if self.command:
-            self.command()
-
-    def disable(self):
-        self.enabled = False
-        img_disabled = self.render_button(2,False)
-        self.tk_image_disabled = ImageTk.PhotoImage(img_disabled)
-        self.tk_image = self.tk_image_disabled
-        self.configure(image=self.tk_image)
-
-    def enable(self):
-        self.enabled = True
-        img_normal = self.render_button(self.color,False)
-        self.tk_image_normal = ImageTk.PhotoImage(img_normal)
-        self.tk_image = self.tk_image_normal
-        self.configure(image=self.tk_image)
+def resource_path(path):
+    return os.path.join(getattr(sys, "_MEIPASS", os.path.abspath(".")), path)
 
 class EnchantmentCalculator:
     def __init__(self, root):
-        self.root = root
-        self.root.title("Enchant Calculator")
-        self.root.iconbitmap(resource_path("assets/icon.ico"))
-        self.root.geometry("1200x700")
-        self.center_window(1200,700)
-        self.root.resizable(False, False)
+        # `root` is the main window's page container; this tool is embedded, never a Toplevel.
+        self.root=root
+        self.data=data.full_data; self.selected_enchants={}; self.item_map={}
+        self.selected_item=ctk.StringVar(value="Select an item")
+        self.allow_incompatible=ctk.BooleanVar(value=False); self.allow_many=ctk.BooleanVar(value=False)
+        self._build()
 
-        bg_image = Image.open(resource_path("assets/enchant_order.jpg"))
-        self.bg_photo = ImageTk.PhotoImage(bg_image)
-        self.bg_label = tk.Label(self.root, image=self.bg_photo)
-        self.bg_label.place(x=0, y=0, relwidth=1, relheight=1)
+    def _build(self):
+        controls=ctk.CTkFrame(self.root,fg_color="transparent");controls.pack(fill="x",padx=8,pady=10)
+        items=self.data["items"]; self.item_map={i.replace("_"," ").title():i for i in items}
+        self.item_menu=ctk.CTkOptionMenu(controls,values=list(self.item_map),variable=self.selected_item,font=(minecraft_font("assets/mctext.ttf"),14,"bold"),
+                                         dropdown_font=(minecraft_font("assets/mctext.ttf"),14,"bold"),command=self.on_item_select,width=230,height=38)
+        self.item_menu.pack(side="left",padx=(0,10))
+        self.item_preview=ctk.CTkLabel(controls,text="",width=42,height=42)
+        self.item_preview.pack(side="left",padx=(0,12))
+        self._item_preview_image=None
+        ctk.CTkCheckBox(controls,text="Allow incompatible",variable=self.allow_incompatible,font=(minecraft_font("assets/mctext.ttf"),14)).pack(side="left",padx=10)
+        ctk.CTkCheckBox(controls,text="Allow more than 10",variable=self.allow_many,font=(minecraft_font("assets/mctext.ttf"),14)).pack(side="left",padx=10)
+        body=ctk.CTkFrame(self.root,fg_color="transparent");body.pack(fill="both",expand=True,padx=8,pady=(0,10))
+        body.grid_columnconfigure(0,weight=1);body.grid_columnconfigure(1,weight=2);body.grid_rowconfigure(0,weight=1)
+        self.left=ctk.CTkFrame(body,fg_color="#192630",corner_radius=14);self.left.grid(row=0,column=0,sticky="nsew",padx=(0,8))
+        ctk.CTkLabel(self.left,text="AVAILABLE ENCHANTMENTS",font=(minecraft_font("assets/mctitle.ttf"),15),text_color="#9DB0B8").pack(anchor="w",padx=16,pady=14)
+        self.enchant_frame=ctk.CTkScrollableFrame(self.left,fg_color="transparent");self.enchant_frame.pack(fill="both",expand=True,padx=10,pady=(0,10))
+        right=ctk.CTkFrame(body,fg_color="#192630",corner_radius=14);right.grid(row=0,column=1,sticky="nsew",padx=(8,0))
+        ctk.CTkLabel(right,text="OPTIMAL MERGE PLAN",font=(minecraft_font("assets/mctitle.ttf"),15),text_color="#9DB0B8").pack(anchor="w",padx=18,pady=14)
+        self.summary = ctk.CTkLabel(right, text="Select enchantments, then calculate to see your optimal anvil sequence.",
+                                    font=("Consolas", 11), text_color="#EAF1ED", justify="left", anchor="w")
+        self.summary.pack(fill="x", padx=16, pady=(0, 8))
+        self.results = ctk.CTkScrollableFrame(right, fg_color="#111B22", corner_radius=10)
+        self.results.pack(fill="both", expand=True, padx=14, pady=(0, 12))
+        self.progress=ctk.CTkProgressBar(right);self.progress.pack(fill="x",padx=15,pady=6);self.progress.set(0)
+        self.progress_label=ctk.CTkLabel(right,text="No calculation yet",text_color="#9DB0B8");self.progress_label.pack(anchor="w",padx=16,pady=(0,12))
+        foot=ctk.CTkFrame(self.root,fg_color="transparent");foot.pack(fill="x",padx=8,pady=(0,8))
+        self.reset_btn=ctk.CTkButton(foot,text="RESET",command=self.reset,fg_color="#844444",hover_color="#723939",height=42,font=(minecraft_font("assets/mctitle.ttf"),18))
+        self.reset_btn.pack(side="left")
+        self.calc_btn=ctk.CTkButton(foot,text="CALCULATE",command=self.calculate,height=42,font=(minecraft_font("assets/mctitle.ttf"),18));self.calc_btn.pack(side="right")
 
-        self.data = data.full_data
-        self.selected_item = tk.StringVar()
-        self.allow_incompatible = tk.BooleanVar()
-        self.allow_many = tk.BooleanVar()
-        self.selected_enchants = {}
-
-        self.create_widgets()
-
-    def create_widgets(self):
-        raw_items = self.data["items"]
-        formatted_items = ["▼ SELECT ITEM"] + [i.replace("_", " ").title() for i in raw_items]
-        self.item_map = dict(zip(formatted_items[1:], raw_items))  # maps display -> raw ID
-
-        # Set up item selector
-        self.selected_item.set(formatted_items[0])
-        self.item_menu = tk.OptionMenu(self.root, self.selected_item, *formatted_items[1:], command=self.on_item_select)
-        self.item_menu.place(x=43, y=25)
-
-        # Style the dropdown
-        self.item_menu.config(
-            bg="#dbdbdb",
-            fg="black",
-            font=("Segoe UI", 14, "bold"),
-            highlightthickness=0,
-            bd=0,
-            relief="flat",
-            indicatoron=False,
-            activebackground="#adadad",
-            activeforeground="black"
-        )
-        self.item_menu["menu"].config(
-            bg="#1e1e1e",
-            fg="white",
-            font=("Segoe UI", 11, "bold"),
-            activebackground="#363636",
-            activeforeground="white"
-        )
-
-        tk.Checkbutton(self.root, text="Allow Incompatible", variable=self.allow_incompatible, activebackground="#363636",
-                       activeforeground="white", fg="white", bg="#1e1e1e", font=("Segoe UI", 11, "bold"), selectcolor="#363636").place(x=30, y=80)
-        tk.Checkbutton(self.root, text="Allow >10 Enchantments", variable=self.allow_many, activebackground="#363636",
-                       activeforeground="white", fg="white", bg="#1e1e1e", font=("Segoe UI", 11, "bold"), selectcolor="#363636").place(x=204, y=80)
-
-        self.enchant_frame = tk.Frame(self.root, bg="#1e1e1e")
-        self.enchant_frame.place(x=30, y=140, width=390, height=450)
-
-        self.enchant_canvas = tk.Canvas(self.enchant_frame, bg="#1e1e1e", highlightthickness=0)
-        self.scrollbar = tk.Scrollbar(self.enchant_frame, orient="vertical", command=self.enchant_canvas.yview)
-        self.inner_frame = tk.Frame(self.enchant_canvas, bg="#1e1e1e")
-
-        self.inner_frame.bind("<Configure>", self.update_scrollregion)
-        self.enchant_canvas.create_window((0, 0), window=self.inner_frame, anchor="nw")
-        self.enchant_canvas.configure(yscrollcommand=self.scrollbar.set)
-
-        self.enchant_canvas.pack(side="left", fill="both", expand=True)
-
-        self.enchant_canvas.bind_all("<MouseWheel>", self.on_mousewheel)
-
-        self.results = tk.Text(self.root, width=85, height=29, bg="#1e1e1e", fg="white", font=("Consolas", 11), bd=0)
-        self.results.place(x=460, y=140)
-        self.results.config(state=tk.DISABLED)
-
-        self.calc_btn = MinecraftButton(self.root, text="CALCULATE", color=0, command=self.calculate)
-        self.calc_btn.place(x=230, y=610)
-
-        self.reset_btn = MinecraftButton(self.root, text="RESET", color = 1, command=self.reset)
-        self.reset_btn.place(x=30, y=610)
-
-        self.progresslable = tk.Label(self.root, fg="white", bg="#1e1e1e", font=("Consolas", 14),text="No Calculation Progress")
-        self.progresslable.place(x=690,y=600)
-
-        self.progressbar = ttk.Progressbar(self.root,orient=tk.HORIZONTAL, length=675)
-        self.progressbar.place(x=464, y=637)
-
-    def update_scrollregion(self, event):
-        canvas_height = self.enchant_canvas.winfo_height()
-        content_height = self.inner_frame.winfo_height()
-        self.enchant_canvas.configure(scrollregion=self.enchant_canvas.bbox("all"))
-        if content_height <= canvas_height:
-            self.enchant_canvas.unbind_all("<MouseWheel>")
-        else:
-            self.enchant_canvas.bind_all("<MouseWheel>", self.on_mousewheel)
-
-    def on_mousewheel(self, event):
-        self.enchant_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-    def on_item_select(self, display_name):
-        item_id = self.item_map.get(display_name, "")
-        if item_id:
-            self.update_enchants_list(item_id)
-
-    def update_enchants_list(self, item=None):
-        for widget in self.inner_frame.winfo_children():
-            widget.destroy()
-        self.selected_enchants.clear()
-
-        if item is None:
-            item = self.item_map.get(self.selected_item.get(), "")
-        if not item:
-            return
-
-        row = 0
-        for eid, details in self.data["enchants"].items():
-            if item in details["items"] or item == "book":
-                label = tk.Label(self.inner_frame, text=eid.replace("_", " ").title() + ":", fg="white", bg="#1e1e1e", font=("Segoe UI", 11, "bold"))
-                label.grid(row=row, column=0, sticky="w", pady=1)
-                for lvl in range(1, details["levelMax"] + 1):
-                    b = tk.Label(self.inner_frame, text=str(lvl), width=3, relief="ridge", bd=2, bg="#444", fg="white", font=("Segoe UI", 11, "bold"))
-                    b.grid(row=row, column=lvl, padx=1)
-                    b.bind("<Button-1>", lambda e, ench=eid, lv=lvl: self.toggle_enchant(ench, lv))
-                    self.selected_enchants[(eid, lvl)] = {"button": b, "active": False}
-                row += 1
-
-    def toggle_enchant(self, enchant_id, level):
-        key = (enchant_id, level)
-        current = self.selected_enchants[key]
-        if not current["active"]:
-            for k in self.selected_enchants:
-                if k[0] == enchant_id and self.selected_enchants[k]["active"]:
-                    self.selected_enchants[k]["active"] = False
-                    self.selected_enchants[k]["button"].configure(bg="#444")
-            if not self.allow_many.get() and sum(v["active"] for v in self.selected_enchants.values()) >= 10:
-                messagebox.showwarning("Limit Exceeded", "Max 10 enchantments allowed!")
-                return
-            if not self.allow_incompatible.get():
-                self.disable_incompatible(enchant_id)
-        current["active"] = not current["active"]
-        current["button"].configure(bg="#228B22" if current["active"] else "#444")
-
-    def disable_incompatible(self, enchant_id):
-        incompatible = self.data["enchants"][enchant_id]["incompatible"]
-        for key in self.selected_enchants:
-            if key[0] in incompatible and self.selected_enchants[key]["active"]:
-                self.selected_enchants[key]["active"] = False
-                self.selected_enchants[key]["button"].configure(bg="#444")
-
-    def reset(self):
-        self.selected_item.set("▼ SELECT ITEM")
-        self.results.config(state=tk.NORMAL)
-        self.results.delete(1.0, tk.END)
-        self.results.config(state=tk.DISABLED)
-        self.progressbar["value"] = 0
-        self.progresslable.config(text="No Calculation Progress")
-        self.allow_incompatible.set(False)
-        self.allow_many.set(False)
-        for key in self.selected_enchants:
-            self.selected_enchants[key]["active"] = False
-            self.selected_enchants[key]["button"].configure(bg="#444")
-        self.update_enchants_list()
-        self.enchant_canvas.yview_moveto(0)
-
-    def calculate(self):
-        thread = threading.Thread(target=self.run_calculation)
-        thread.start()
-
-    def run_calculation(self):
+    def on_item_select(self,name):
+        item_id=self.item_map.get(name)
+        self.update_enchants_list(item_id)
         try:
-            item_name = self.selected_item.get()
-            if item_name.startswith("--"):
-                self.show_warning("Error", "Please select a valid item first.")
-                return
-
-            selected = [{"enchant": e, "level": l} for (e, l), v in self.selected_enchants.items() if v["active"]]
-            if not selected:
-                self.show_warning("Error", "Select at least one enchantment!")
-                return
-            
-            self.calc_btn.disable()
-            self.reset_btn.disable()
-            self.progressbar["value"] = 0
-            self.progresslable.config(text="Calculation Has Started")
-            self.results.config(state=tk.NORMAL)
-            self.results.delete(1.0, tk.END)
-            self.results.insert(tk.END, "Calculation progress for more than six books might take time. Please be patient ...")
-            self.results.config(state=tk.DISABLED)
-            id_map = {name: i for i, name in enumerate(self.data['enchants'])}
-            books = []
-            for e in selected:
-                weight = self.data['enchants'][e['enchant']]['weight']
-                val = e['level'] * weight
-                eid = id_map[e['enchant']]
-                book = Item("book", val, [eid])
-                book.c = {'I': e['enchant'], 'l': val, 'w': 0, 'name': e['enchant']}
-                books.append(book)
-
-            base_item = Item(self.item_map[item_name])
-            best = None
-            prog_stp = 94.99/len(books)
-            prog_status = 0
-            self.progressbar.step(5)
-            for first in books:
-                try:
-                    tool = Merge(base_item, first)
-                    tool.forbidden_right = True
-                    remaining = [b for b in books if b != first]
-                    for merged in all_merge_orders([tool] + remaining):
-                        if not best or merged.x < best.x:
-                            best = merged
-                except:
-                    pass
-
-                self.progressbar.step(prog_stp)
-                prog_status += 1
-                self.progresslable.config(text=f"{prog_status} Books Have Calculated")
-
-
-            if best is None:
-                raise Exception("No valid merge sequence found.")
-
-            steps = get_instructions(best.c)
-            result = {
-                'total_levels': sum(s[2] for s in steps),
-                'total_xp': sum(s[3] for s in steps),
-                'steps': [self.format_step(s) for s in steps]
-            }
-
-            self.root.after(0, self.display_results, result)
-
-        except Exception as e:
-            self.root.after(0, lambda: messagebox.showerror("Calculation Error", str(e)))
-        finally:
-            self.calc_btn.enable()
-            self.reset_btn.enable()
-    
-    def show_warning(self, title, msg):
-        self.root.after(0, lambda: messagebox.showwarning(title, msg))
-        self.root.after(0, lambda: self.calc_btn.config(state="normal"))
-        self.root.after(0, lambda: self.reset_btn.config(state="normal"))
-
-
-    def format_step(self, step):
-        def fmt(comp):
-            if 'I' in comp:
-                return comp['I'].replace('_', ' ').title()
-            if 'name' in comp:
-                return comp['name']
-            return 'Book'
-        item_name = self.selected_item.get()
-        left = fmt(step[0])
-        right = fmt(step[1])
-        return f"({left}) + ({right}) => {step[2]} Levels / {step[3]} XP"
-
-    def get_tool_image(self, tool_name, size=(32, 32)):
-        try:
-            filename = tool_name.lower().replace(" ", "_") + ".gif"
-            filename = filename.replace('(','')
-            filename = filename.replace(')','')
-            img = Image.open(resource_path(f"assets/enchant/{filename}"))
-            img = img.resize(size, Image.Resampling.LANCZOS)
-            return ImageTk.PhotoImage(img)
-        except:
-            img = Image.new("RGBA", size, (0, 0, 0, 0))
-            return ImageTk.PhotoImage(img)
-    
-    def display_results(self, result):
-        self.results.config(state=tk.NORMAL)
-        self.results.delete(1.0, tk.END)
-        self.results.insert(tk.END, "Optimal Enchantment Order:\n\n")
-        self.results.insert(tk.END, f"Total Levels Needed: {result['total_levels']}\n")
-        self.results.insert(tk.END, f"Total XP Needed: {result['total_xp']}\n\n")
-        self.results.insert(tk.END, "Step-by-Step Instructions:\n")
-        item_name = self.selected_item.get()
-        for step in result['steps']:
-            results_frame = tk.Frame(self.results, bg="#1e1e1e")
-            self.results.window_create(tk.END, window=results_frame)
-            step_frame = tk.Frame(results_frame, bg="#1e1e1e")
-            step_frame.pack(anchor="w", pady=2)
-            left,right = step.split(' + ')
-            if item_name in left:
-                left_img = self.get_tool_image(item_name)
-                left = left.replace('(','')
-                left = left.replace(')','')
-                try:
-                    left = left.replace(', '+item_name,'')
-                except:
-                    left = left.replace(item_name+', ','')
-                step = f"{right}"
-            else: 
-                left_img = self.get_tool_image("book")
-            right_img = self.get_tool_image("book")
-            left_label = tk.Label(step_frame, image=left_img, bg="#1e1e1e")
-            left_label.image = left_img
-            left_label.pack(side="left")
-            tk.Label(step_frame, text=" + ", fg="white", bg="#1e1e1e").pack(side="left")
-            right_label = tk.Label(step_frame, image=right_img, bg="#1e1e1e")
-            right_label.image = right_img
-            right_label.pack(side="left")
-            self.results.insert(tk.END, f" {step}\n")
-        self.results.config(state=tk.DISABLED)
-
-    def center_window(self, width, height):
-        screen_width = self.root.winfo_screenwidth()
-        screen_height = self.root.winfo_screenheight()
-        x = (screen_width - width) // 2
-        y = (screen_height - height) // 2
-        self.root.geometry(f"{width}x{height}+{x}+{y-30}")
-
-def show_window():
-    top = tk.Toplevel()
-    app = EnchantmentCalculator(top)
-    top.grab_set()
-    top.focus_force()
-    top.lift()
-    top.attributes("-topmost", True)
-    top.after_idle(top.attributes, '-topmost', False)
-
-def resource_path(relative_path):
-        try:
-            base_path = sys._MEIPASS
+            image_path=resource_path(f"assets/enchant/{item_id}.gif")
+            with Image.open(image_path) as source:
+                image=source.convert("RGBA").resize((38,38),Image.Resampling.LANCZOS)
+            self._item_preview_image=ctk.CTkImage(light_image=image,dark_image=image,size=(38,38))
+            self.item_preview.configure(image=self._item_preview_image,text="")
         except Exception:
-            base_path = os.path.abspath(".")
+            self._item_preview_image=None
+            self.item_preview.configure(image=None,text="")
 
-        return os.path.join(base_path, relative_path)
+    def update_enchants_list(self,item=None):
+        for w in self.enchant_frame.winfo_children():w.destroy()
+        self.selected_enchants.clear()
+        item=item or self.item_map.get(self.selected_item.get())
+        if not item:return
+        for eid,details in self.data["enchants"].items():
+            if item in details["items"] or item=="book":
+                row=ctk.CTkFrame(self.enchant_frame,fg_color="#223440",corner_radius=8);row.pack(fill="x",pady=3)
+                ctk.CTkLabel(row,text=eid.replace("_"," ").title(),font=(minecraft_font("assets/mctext.ttf"),11,"bold"),anchor="w").pack(side="left",padx=9,fill="x",expand=True)
+                for lvl in range(1,details["levelMax"]+1):
+                    btn=ctk.CTkButton(row,text=str(lvl),width=20,height=28,fg_color="#465761",hover_color="#39B86B",command=lambda e=eid,l=lvl:self.toggle_enchant(e,l))
+                    btn.pack(side="left",padx=2,pady=5)
+                    self.selected_enchants[(eid,lvl)]={"button":btn,"active":False}
+    def toggle_enchant(self,eid,level):
+        cur=self.selected_enchants[(eid,level)]
+        if not cur["active"]:
+            for key,val in self.selected_enchants.items():
+                if key[0]==eid and val["active"]:
+                    val["active"]=False;val["button"].configure(fg_color="#465761")
+            if not self.allow_many.get() and sum(v["active"] for v in self.selected_enchants.values())>=10:
+                messagebox.showwarning("Limit exceeded","Maximum 10 enchantments allowed.");return
+            if not self.allow_incompatible.get():
+                for other in self.data["enchants"][eid]["incompatible"]:
+                    for key,val in self.selected_enchants.items():
+                        if key[0]==other and val["active"]:
+                            val["active"]=False;val["button"].configure(fg_color="#465761")
+        cur["active"]=not cur["active"];cur["button"].configure(fg_color="#23834C" if cur["active"] else "#465761")
+    def reset(self):
+        self.allow_incompatible.set(False);self.allow_many.set(False);self.selected_item.set(list(self.item_map)[0])
+        self.update_enchants_list()
+        self.summary.configure(text="Select enchantments, then calculate to see your optimal anvil sequence.")
+        for child in self.results.winfo_children(): child.destroy()
+        self.progress.set(0);self.progress_label.configure(text="No calculation yet")
+    def calculate(self):
+        selected=[{"enchant":e,"level":l} for (e,l),v in self.selected_enchants.items() if v["active"]]
+        if not selected:messagebox.showwarning("Missing enchantments","Select at least one enchantment.");return
+        item_name=self.selected_item.get(); item_id=self.item_map[item_name]
+        self.calc_btn.configure(state="disabled");self.reset_btn.configure(state="disabled");self.progress.set(0)
+        self.summary.configure(text="Calculating optimal merge sequence… This may take a while with many books.")
+        for child in self.results.winfo_children(): child.destroy()
+        threading.Thread(target=self._calculate_worker,args=(item_name,item_id,selected),daemon=True).start()
+    def _calculate_worker(self,item_name,item_id,selected):
+        try:
+            id_map={n:i for i,n in enumerate(self.data["enchants"])};books=[]
+            for e in selected:
+                val=e["level"]*self.data["enchants"][e["enchant"]]["weight"]
+                book=Item("book",val,[id_map[e["enchant"]]])
+                book.c={"I":e["enchant"],"l":val,"w":0,"name":e["enchant"]};books.append(book)
+            base=Item(item_id);best=None
+            for idx,first in enumerate(books):
+                tool=Merge(base,first);tool.forbidden_right=True
+                for merged in all_merge_orders([tool]+[b for b in books if b is not first]):
+                    if best is None or merged.x<best.x:best=merged
+                self.root.after(0,lambda p=(idx+1)/len(books):self.progress.set(p))
+                self.root.after(0,lambda n=idx+1:self.progress_label.configure(text=f"{n} / {len(books)} first-book cases checked"))
+            if best is None:raise ValueError("No valid merge sequence found. Try allowing incompatible enchantments or fewer enchantments.")
+            steps=get_instructions(best.c)
+            total_levels=sum(s[2] for s in steps);total_xp=sum(s[3] for s in steps)
+            result_data = {"item_name": item_name, "item_id": item_id,
+                           "total_levels": total_levels, "total_xp": total_xp, "steps": steps}
+            self.root.after(0, lambda data=result_data: self._finish(data))
+        except Exception as e:self.root.after(0,lambda msg=str(e):self._finish_error(msg))
 
-if __name__ == "__main__":
-    show_window()
+    def _component_details(self, component, item_id):
+        leaves = []
+        def walk(node):
+            if "I" in node:
+                leaves.append(node["I"])
+            else:
+                if "L" in node: walk(node["L"])
+                if "R" in node: walk(node["R"])
+        walk(component)
+        has_item = item_id in leaves
+        enchants = sorted({name for name in leaves if name != item_id})
+        enchant_names = [name.replace("_", " ").title() for name in enchants]
+        if has_item:
+            label = self.selected_item.get()
+            if enchant_names: label += " (" + ", ".join(enchant_names) + ")"
+            icon_id = item_id
+        else:
+            label = "Book" + (" (" + ", ".join(enchant_names) + ")" if enchant_names else "")
+            icon_id = "book"
+        return label, icon_id
+
+    def _load_output_icon(self, icon_id, size=(34, 34)):
+        aliases = {
+            "gear": ["assets/enchant/gear.gif", "assets/enchant/gears.gif",
+                     "assets/gear.gif", "assets/gears.gif", "assets/anvil.gif"],
+        }
+        candidates = aliases.get(icon_id, [f"assets/enchant/{icon_id}.gif",
+                                            f"assets/enchant/{icon_id}.png"])
+        for path in candidates:
+            try:
+                with Image.open(resource_path(path)) as source:
+                    image = source.convert("RGBA")
+                image.thumbnail(size, Image.Resampling.LANCZOS)
+                photo = ctk.CTkImage(light_image=image, dark_image=image, size=image.size)
+                self._output_images.append(photo)
+                return photo
+            except Exception:
+                pass
+        return None
+
+    def _finish(self, result):
+        for child in self.results.winfo_children(): child.destroy()
+        self._output_images = []
+        self._output_icon_cache = {}
+        self.summary.configure(text=(f"ITEM: {result['item_name']}     •     "
+                                     f"TOTAL ANVIL LEVELS: {result['total_levels']}     •     "
+                                     f"TOTAL XP: {result['total_xp']:,}"))
+        for index, step in enumerate(result["steps"], 1):
+            left_text, left_icon = self._component_details(step[0], result["item_id"])
+            right_text, right_icon = self._component_details(step[1], result["item_id"])
+            row = ctk.CTkFrame(self.results, fg_color="#1B2A34", corner_radius=9)
+            row.pack(fill="x", padx=8, pady=4)
+            ctk.CTkLabel(row, text=f"{index:02d}", width=28, text_color="#8DE0AA",
+                         font=("Consolas", 11, "bold")).pack(side="left", padx=(8, 4), pady=8)
+            left_img = self._load_output_icon(left_icon)
+            if left_img:
+                ctk.CTkLabel(row, text="", image=left_img).pack(side="left", padx=4, pady=5)
+            ctk.CTkLabel(row, text=left_text, text_color="#F2F6F3", anchor="w",
+                         justify="left", wraplength=230,
+                         font=(minecraft_font("assets/mctext.ttf"), 11)).pack(side="left", padx=4, pady=7)
+            gear = self._output_icon_cache.get("gear")
+            if gear is None:
+                gear = self._load_output_icon("gear")
+                self._output_icon_cache["gear"] = gear or False
+            if gear is False: gear = None
+            if gear:
+                ctk.CTkLabel(row, text="", image=gear).pack(side="left", padx=5)
+            else:
+                ctk.CTkLabel(row, text="⚙", text_color="#8DA2AE",
+                             font=("Segoe UI Symbol", 18)).pack(side="left", padx=5)
+            right_img = self._load_output_icon(right_icon)
+            if right_img:
+                ctk.CTkLabel(row, text="", image=right_img).pack(side="left", padx=4, pady=5)
+            ctk.CTkLabel(row, text=right_text, text_color="#F2F6F3", anchor="w",
+                         justify="left", wraplength=230,
+                         font=(minecraft_font("assets/mctext.ttf"), 11)).pack(side="left", padx=4, pady=7)
+            ctk.CTkLabel(row, text=f"{step[2]} levels  •  {int(step[3]):,} XP",
+                         text_color="#8DE0AA", font=("Consolas", 10, "bold")
+                         ).pack(side="right", padx=10, pady=8)
+        self.progress.set(1);self.progress_label.configure(text="Calculation complete")
+        self.calc_btn.configure(state="normal");self.reset_btn.configure(state="normal")
+
+    def _finish_error(self, message):
+        self.summary.configure(text="Calculation failed: " + message)
+        for child in self.results.winfo_children(): child.destroy()
+        self.progress_label.configure(text="Calculation failed")
+        self.calc_btn.configure(state="normal");self.reset_btn.configure(state="normal")
+
+def show_window(parent):
+    """Embed the enchantment calculator into an existing CustomTkinter page."""
+    return EnchantmentCalculator(parent)
+
+if __name__=="__main__":show_window()
